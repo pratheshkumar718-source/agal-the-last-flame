@@ -8,12 +8,13 @@ export class LampManager {
     this.lampMap = new Map(lamps.map((l) => [l.id, l]));
   }
 
-  getLamp(id) {
-    return this.lampMap.get(id) || null;
+  setLamps(lamps) {
+    this.lamps = lamps;
+    this.lampMap = new Map(lamps.map((l) => [l.id, l]));
   }
 
-  getLampsByLevel(levelId) {
-    return this.lamps.filter((l) => l.levelId === levelId);
+  getLamp(id) {
+    return this.lampMap.get(id) || null;
   }
 
   getLampsByTag(tag) {
@@ -61,12 +62,6 @@ export class LampManager {
         lamp.ignite();
       }
     }
-  }
-
-  getLevelCounts(levelId) {
-    const list = this.getLampsByLevel(levelId);
-    const lit = list.filter((l) => l.lit).length;
-    return { lit, total: list.length };
   }
 
   getTotalCounts() {

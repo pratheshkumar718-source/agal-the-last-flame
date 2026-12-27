@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Controls progressive village illumination: as Arivan ignites lamps and clears stages,
- * the deep midnight sky & fog warm noticeably from stark indigo toward festive golden dusk.
+ * Controls progressive town illumination and per-town climate lighting
+ * (Emberfield golden dusk, Frostvale ice-blue moonlight, Mistwood emerald fog).
  */
 export class LightingSystem {
   constructor(scene, performanceManager) {
@@ -32,7 +32,20 @@ export class LightingSystem {
     this.skyWarm = new THREE.Color(0x231a2c);
     this.hemiSkyDark = new THREE.Color(0x465896);
     this.hemiSkyWarm = new THREE.Color(0xffbd6b);
+    this.fogDensityDark = 0.024;
+    this.fogDensityWarm = 0.011;
+    this._tmpColor = new THREE.Color();
     this.progress = 0;
+  }
+
+  setTownTheme(townDef) {
+    this.skyDark.setHex(townDef.skyDark);
+    this.skyWarm.setHex(townDef.skyWarm);
+    this.hemiSkyDark.setHex(townDef.hemiDark);
+    this.hemiSkyWarm.setHex(townDef.hemiWarm);
+    this.fogDensityDark = townDef.fogDensityDark;
+    this.fogDensityWarm = townDef.fogDensityWarm;
+    this.setProgress(0, false);
   }
 
   applyQuality() {
@@ -51,15 +64,15 @@ export class LightingSystem {
     this.progress = Math.max(0, Math.min(1, ratio));
     const p = celebratory ? 1.0 : this.progress;
 
-    this.hemiLight.intensity = 0.52 + p * 0.72;
-    this.hemiLight.color.copy(this.hemiSkyDark).lerp(this.hemiSkyWarm, p * 0.78);
-    this.moonLight.intensity = 0.8 + p * 0.6;
-    this.moonLight.color.setHex(0x88a4e6).lerp(new THREE.Color(0xffd7a1), p * 0.7);
+    this.hemiLight.intensity = 0.56 + p * 0.72;
+    this.hemiLight.color.copy(this.hemiSkyDark).lerp(this.hemiSkyWarm, p * 0.8);
+    this.moonLight.intensity = 0.82 + p * 0.62;
+    this.moonLight.color.copy(this.hemiSkyDark).lerp(new THREE.Color(0xffd9a2), 0.25 + p * 0.65);
 
-    const bg = this.skyDark.clone().lerp(this.skyWarm, p * 0.85);
-    this.scene.background.copy(bg);
-    this.scene.fog.color.copy(bg);
-    this.scene.fog.density = 0.024 - p * 0.011;
+    this._tmpColor.copy(this.skyDark).lerp(this.skyWarm, p * 0.88);
+    this.scene.background.copy(this._tmpColor);
+    this.scene.fog.color.copy(this._tmpColor);
+    this.scene.fog.density = this.fogDensityDark + (this.fogDensityWarm - this.fogDensityDark) * p;
   }
 
   updateFollow(playerPos) {

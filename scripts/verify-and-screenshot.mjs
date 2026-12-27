@@ -14,8 +14,13 @@ const CHROME_PATHS = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 ];
 const executablePath = CHROME_PATHS.find((p) => fs.existsSync(p));
-if (!executablePath) {
-  throw new Error('Could not find Chrome or Edge executable for E2E verification.');
+if (!executablePath) throw new Error('Chrome or Edge executable not found.');
+
+async function assertNoTamilText(page, label) {
+  const txt = await page.evaluate(() => document.body.innerText);
+  if (/[\u0B80-\u0BFF]/.test(txt)) {
+    throw new Error(`[${label}] Detected non-English Tamil script characters in player-facing UI!`);
+  }
 }
 
 async function run() {
@@ -44,140 +49,139 @@ async function run() {
   try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => Boolean(window.__AGAL_DEBUG__?.arivan?.animator), { timeout: 15000 });
-    await page.waitForTimeout(700);
-
-    // Verify official arivan.glb loaded (not fallback)
-    const arivanCheck = await page.evaluate(() => ({
-      usingFallback: window.__AGAL_DEBUG__.arivan.usingFallback,
-      loadError: window.__AGAL_DEBUG__.arivan.loadError ? String(window.__AGAL_DEBUG__.arivan.loadError) : null,
-      clipCount: window.__AGAL_DEBUG__.arivan.animator?.actions?.size || 0,
-      lampCount: window.__AGAL_DEBUG__.lamps.lamps.length
-    }));
-    console.log('Arivan GLB & World check:', arivanCheck);
-    if (arivanCheck.usingFallback) {
-      throw new Error(`Expected official arivan.glb to load, got fallback: ${arivanCheck.loadError}`);
-    }
-    if (arivanCheck.clipCount < 6) {
-      throw new Error(`Expected 6 skeletal clips, got ${arivanCheck.clipCount}`);
-    }
+    await page.waitForTimeout(500);
+    await assertNoTamilText(page, 'MainMenu');
 
     // 1. Main Menu screenshot
     await page.screenshot({ path: path.join(SHOTS_DIR, '01-main-menu.png') });
 
-    // 2. Start Journey -> Story Intro
-    await page.click('[data-action="start"]');
-    await page.waitForTimeout(450);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '02-prologue.png') });
+    // 2. Open World Selection Screen & verify locked town modal ("IN DEVELOPMENT")
+    await page.click('[data-action="world-map"]');
+    await page.waitForSelector('[data-locked-town-id="sunscar"]', { timeout: 5000 });
+    await assertNoTamilText(page, 'WorldMap');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '02-world-selection.png') });
 
-    // Advance through intro beats to reach gameplay
-    for (let i = 0; i < 4; i++) {
-      await page.click('[data-action="next"]');
-      await page.waitForTimeout(200);
-    }
+    await page.click('[data-locked-town-id="skyreach"]');
+    await page.waitForSelector('.locked-pill', { timeout: 4000 });
+    const lockedLabel = await page.textContent('.locked-pill');
+    if (!lockedLabel?.includes('IN DEVELOPMENT')) throw new Error('Locked town missing IN DEVELOPMENT label');
+    await page.click('[data-action="locked-back"]');
+
+    // 3. Select Emberfield and click Play
+    await page.click('[data-town-id="emberfield"]');
+    await page.click('[data-action="play-town"]');
     await page.waitForSelector('.hud-root:not(.hidden)', { timeout: 8000 });
-    await page.waitForTimeout(500);
+    await assertNoTamilText(page, 'EmberfieldHUD');
 
-    // Move Arivan with W toward first lamp (-3.5, 34) and light it with E
-    const startPos = await page.evaluate(() => ({ ...window.__AGAL_DEBUG__.player.position }));
+    // Move & shield & light lamps in Emberfield
     await page.keyboard.down('KeyW');
-    await page.keyboard.down('KeyA');
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(400);
     await page.keyboard.up('KeyW');
-    await page.keyboard.up('KeyA');
-
-    // Test Spacebar Protect mode
     await page.keyboard.down('Space');
-    await page.waitForSelector('[data-role="badge-protect"]:not(.hidden)', { timeout: 5000 });
+    await page.waitForSelector('[data-role="badge-protect"]:not(.hidden)', { timeout: 4000 });
     await page.keyboard.up('Space');
 
-    // Move close to lamp l1_1, wait for "Press E to Light" prompt, and press E
-    await page.evaluate(() => {
-      window.__AGAL_DEBUG__.player.setPosition(-3.2, 34.4, Math.PI);
-    });
-    await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 6000 });
-    const promptTxt = await page.textContent('[data-role="prompt"]');
-    if (!promptTxt?.includes('Press E to Light')) {
-      throw new Error(`Expected "Press E to Light", got "${promptTxt}"`);
-    }
-    await page.keyboard.press('KeyE');
-    await page.waitForFunction(() => window.__AGAL_DEBUG__.state.litLampIds.size >= 1, { timeout: 5000 });
-
-    // Also light l1_2 and l1_5 (Courtyard Hub) to showcase illuminated village street!
-    await page.evaluate(() => {
-      window.__AGAL_DEBUG__.lamps.igniteLamp('l1_2');
-      window.__AGAL_DEBUG__.lamps.igniteLamp('l1_5');
-      window.__AGAL_DEBUG__.player.setPosition(-1.2, 16.5, Math.PI);
-    });
-    await page.waitForTimeout(800);
-    const litAfter = await page.evaluate(() => window.__AGAL_DEBUG__.state.litLampIds.size);
-    if (litAfter < 3) throw new Error(`Expected >=3 lit lamps, got ${litAfter}`);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '03-level1-gameplay.png') });
-
-    // 4. Test Map UI
-    await page.keyboard.press('KeyM');
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '04-map-view.png') });
-    await page.keyboard.press('KeyM');
-    await page.waitForTimeout(200);
-
-    // 5. Test Pause & Settings
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    await page.click('.modal-backdrop:not(.hidden) [data-action="settings"]');
-    await page.waitForTimeout(250);
-    await page.click('.modal-backdrop:not(.hidden) [data-action="close"]');
-    await page.waitForTimeout(200);
-    await page.click('.modal-backdrop:not(.hidden) [data-action="resume"]');
-    await page.waitForTimeout(200);
-
-    // 6. Test Level 2 wind puzzle + Level 3 + Sacred Hill Victory sequence
+    // Light lamps & solve Emberfield -> earn Light Coins -> ignite Grand Beacon
     await page.evaluate(() => {
       const dbg = window.__AGAL_DEBUG__;
-      for (const lamp of dbg.lamps.lamps) {
-        if (lamp.id !== 'l2_3' && lamp.id !== 'l2_4' && lamp.id !== 'l2_5') {
-          dbg.lamps.igniteLamp(lamp.id);
-        }
+      for (const l of dbg.lamps.lamps) {
+        if (!l.puzzleTag?.startsWith('ef_seq_')) dbg.lamps.igniteLamp(l.id);
       }
-      dbg.lamps.igniteLamp('l2_3');
-      dbg.lamps.igniteLamp('l2_4');
-      dbg.lamps.igniteLamp('l2_5');
-      dbg.player.setPosition(0, -162.5, Math.PI);
+      dbg.lamps.igniteLamp('ef_9');
+      dbg.lamps.igniteLamp('ef_10');
+      dbg.lamps.igniteLamp('ef_11');
+      // Collect all 3 relics for hidden challenge +50
+      dbg.state.collectedRelics.add('ef_relic_1');
+      dbg.state.collectedRelics.add('ef_relic_2');
+      dbg.state.collectedRelics.add('ef_relic_3');
+      dbg.economy.awardHiddenChallenge('emberfield');
+      dbg.player.setPosition(0, -73.5, Math.PI);
     });
-    await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 6000 });
-    await page.keyboard.press('KeyE'); // Ignite Mahadeepam!
-    await page.waitForFunction(() => Boolean(window.__AGAL_DEBUG__.village.mahadeepam.lit), { timeout: 6000 });
-    await page.waitForTimeout(1600);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '05-sacred-hill-celebration.png') });
-
+    await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 5000 });
+    await page.keyboard.press('KeyE'); // Ignite Emberfield Grand Beacon
     await page.waitForSelector('.stats-grid', { timeout: 8000 });
     await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(SHOTS_DIR, '06-victory-screen.png') });
-    await context.close();
 
-    // 7. Mobile Viewport Test (390x844)
-    const mobileCtx = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true
+    const coinsAfterEmberfield = await page.evaluate(() => window.__AGAL_DEBUG__.state.lightCoins);
+    console.log('Light Coins earned after Emberfield:', coinsAfterEmberfield);
+    if (coinsAfterEmberfield < 500) {
+      throw new Error(`Expected >= 500 Light Coins after completing Emberfield, got ${coinsAfterEmberfield}`);
+    }
+
+    // 4. Return to Main Menu -> Characters -> Unlock Ilaveni (500 coins) & select her
+    await page.click('.modal-backdrop:not(.hidden) [data-action="menu"]');
+    await page.waitForTimeout(250);
+    await page.click('[data-action="characters"]');
+    await page.waitForSelector('[data-char-id="ilaveni"]', { timeout: 5000 });
+    await page.click('[data-char-id="ilaveni"]');
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '03-character-select.png') });
+    await page.click('[data-action="primary-cta"]'); // Unlock & equip Ilaveni!
+    await page.waitForFunction(
+      () => window.__AGAL_DEBUG__.state.selectedCharacterId === 'ilaveni' && window.__AGAL_DEBUG__.arivan.currentCharacterId === 'ilaveni',
+      { timeout: 8000 }
+    );
+    await page.waitForTimeout(300);
+    const ilaveniCheck = await page.evaluate(() => ({
+      usingFallback: window.__AGAL_DEBUG__.arivan.usingFallback,
+      clipCount: window.__AGAL_DEBUG__.arivan.animator?.actions?.size || 0
+    }));
+    if (ilaveniCheck.usingFallback || ilaveniCheck.clipCount < 6) {
+      throw new Error(`Ilaveni GLB check failed: ${JSON.stringify(ilaveniCheck)}`);
+    }
+    await page.click('.char-shell [data-action="back"]');
+
+    // 5. Enter Frostvale & verify snowy environment, bridge thaw, and Mistwood
+    await page.click('[data-action="world-map"]');
+    await page.click('[data-town-id="frostvale"]');
+    await page.click('[data-action="play-town"]');
+    await page.waitForFunction(() => window.__AGAL_DEBUG__.state.currentTownId === 'frostvale', { timeout: 6000 });
+    await page.evaluate(() => {
+      const dbg = window.__AGAL_DEBUG__;
+      dbg.lamps.igniteLamp('fv_1');
+      dbg.lamps.igniteLamp('fv_4');
+      dbg.lamps.igniteLamp('fv_5');
     });
-    const mPage = await mobileCtx.newPage();
-    mPage.on('pageerror', (err) => errors.push(`MOBILE_PAGEERROR: ${err.message}`));
-    await mPage.goto(baseUrl, { waitUntil: 'networkidle' });
-    await mPage.waitForFunction(() => Boolean(window.__AGAL_DEBUG__?.arivan?.animator), { timeout: 15000 });
-    await mPage.click('[data-action="start"]');
-    await mPage.waitForTimeout(250);
-    await mPage.click('[data-action="skip"]');
-    await mPage.waitForSelector('.mobile-controls.visible', { timeout: 6000 });
-    await mPage.click('[data-action="dismiss-orient"]');
-    await mPage.waitForTimeout(400);
-    await mPage.screenshot({ path: path.join(SHOTS_DIR, '09-mobile-portrait-gameplay.png') });
-    await mobileCtx.close();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '04-frostvale-gameplay.png') });
 
-    console.log('Movement startPos:', startPos, 'Lit lamps verified:', litAfter);
+    // Enter Mistwood directly via World Map and verify rain/mist + cascade
+    await page.keyboard.press('Escape');
+    await page.click('.modal-backdrop:not(.hidden) [data-action="menu"]');
+    await page.click('[data-action="world-map"]');
+    await page.click('[data-town-id="mistwood"]');
+    await page.click('[data-action="play-town"]');
+    await page.waitForFunction(() => window.__AGAL_DEBUG__.state.currentTownId === 'mistwood', { timeout: 6000 });
+    await page.evaluate(() => {
+      const dbg = window.__AGAL_DEBUG__;
+      dbg.lamps.igniteLamp('mw_1');
+      dbg.lamps.igniteLamp('mw_3');
+      dbg.lamps.igniteLamp('mw_4');
+      dbg.lamps.igniteLamp('mw_7');
+      dbg.lamps.igniteLamp('mw_8');
+    });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '05-mistwood-gameplay.png') });
+
+    // 6. Refresh browser & verify saved progression persists (Ilaveni + Mistwood + Emberfield completed)
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => Boolean(window.__AGAL_DEBUG__?.arivan?.animator), { timeout: 15000 });
+    const persisted = await page.evaluate(() => ({
+      charId: window.__AGAL_DEBUG__.state.selectedCharacterId,
+      unlockedIlaveni: window.__AGAL_DEBUG__.state.unlockedCharacters.has('ilaveni'),
+      emberfieldDone: window.__AGAL_DEBUG__.state.completedTowns.has('emberfield'),
+      currentTown: window.__AGAL_DEBUG__.state.currentTownId
+    }));
+    console.log('Persisted after browser reload:', persisted);
+    if (!persisted.unlockedIlaveni || persisted.charId !== 'ilaveni' || !persisted.emberfieldDone) {
+      throw new Error(`Persistence check failed after reload: ${JSON.stringify(persisted)}`);
+    }
+
     if (errors.length > 0) {
       throw new Error(`Browser reported errors:\n${errors.join('\n')}`);
     }
-    console.log('ALL E2E CHECKS PASSED WITH 0 CONSOLE/PAGE ERRORS!');
+    console.log('ALL MULTI-WORLD, ECONOMY, CHARACTER & PERSISTENCE E2E CHECKS PASSED WITH 0 ERRORS!');
   } finally {
     await browser.close();
     server.httpServer.close();

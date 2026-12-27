@@ -24,7 +24,11 @@ export class HUD {
           </div>
           <div class="hud-pill hud-compact-stat">
             <div class="hud-stat-label">Lamps</div>
-            <div class="hud-stat-value" data-role="lamps-count">0 / 30</div>
+            <div class="hud-stat-value" data-role="lamps-count">0 / 14</div>
+          </div>
+          <div class="hud-pill hud-compact-stat hud-coin-stat">
+            <div class="hud-stat-label">Light Coins</div>
+            <div class="hud-stat-value" data-role="coin-count">0</div>
           </div>
           <div class="hud-pill hud-compact-stat">
             <div class="hud-stat-label">Time</div>
@@ -33,8 +37,8 @@ export class HUD {
         </div>
 
         <div class="hud-pill objective-banner">
-          <div class="objective-level" data-role="obj-title">Level 1</div>
-          <div class="objective-text" data-role="obj-detail">Light the Agal lamps</div>
+          <div class="objective-level" data-role="obj-title">Emberfield</div>
+          <div class="objective-text" data-role="obj-detail">Light the oil lamps</div>
         </div>
 
         <div class="hud-cluster hud-right-cluster">
@@ -43,7 +47,7 @@ export class HUD {
               <span class="wind-arrow" data-role="wind-arrow">&#10148;</span>
             </div>
             <div>
-              <div class="hud-stat-label">Wind</div>
+              <div class="hud-stat-label">Weather</div>
               <div class="wind-label-text" data-role="wind-label">Calm</div>
             </div>
           </div>
@@ -90,7 +94,6 @@ export class HUD {
       </div>
     `;
 
-    // Landscape orientation suggestion overlay for portrait mobile screens (dismissible, never blocks gameplay)
     this.orientOverlay = document.createElement('div');
     this.orientOverlay.className = 'orientation-banner hidden fade-in';
     this.orientOverlay.innerHTML = `
@@ -103,7 +106,7 @@ export class HUD {
         </div>
         <div class="orientation-title">Best Played in Landscape</div>
         <p class="orientation-desc">
-          Rotate your phone sideways for a wider view of the village and comfortable two-thumb controls.
+          Rotate your phone sideways for a wider view of the town and comfortable two-thumb controls.
         </p>
         <button class="btn btn-ghost orientation-dismiss" data-action="dismiss-orient" type="button">
           Continue in Portrait
@@ -113,13 +116,18 @@ export class HUD {
 
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'toast-banner hidden fade-in';
+    this.coinToastEl = document.createElement('div');
+    this.coinToastEl.className = 'coin-toast hidden fade-in';
+
     this.root.appendChild(this.toastEl);
+    this.root.appendChild(this.coinToastEl);
     this.root.appendChild(this.el);
     this.root.appendChild(this.orientOverlay);
 
     this.flamePct = this.el.querySelector('[data-role="flame-pct"]');
     this.flameFill = this.el.querySelector('[data-role="flame-fill"]');
     this.lampsCount = this.el.querySelector('[data-role="lamps-count"]');
+    this.coinCount = this.el.querySelector('[data-role="coin-count"]');
     this.timerEl = this.el.querySelector('[data-role="timer"]');
     this.objTitle = this.el.querySelector('[data-role="obj-title"]');
     this.objDetail = this.el.querySelector('[data-role="obj-detail"]');
@@ -142,6 +150,7 @@ export class HUD {
       });
 
     this._toastTimer = null;
+    this._coinToastTimer = null;
     this._setupMobileControls();
     this._onViewportChange = () => this.updateMobileVisibility();
     window.addEventListener('resize', this._onViewportChange);
@@ -168,7 +177,6 @@ export class HUD {
     const interactBtn = this.interactBtn;
     const mapBtn = this.el.querySelector('[data-action="touch-map"]');
 
-    // Prevent long-press context menu on touch controls
     this.mobileControls.addEventListener('contextmenu', (e) => e.preventDefault());
 
     let activePointerId = null;
@@ -205,7 +213,7 @@ export class HUD {
       try {
         joy.setPointerCapture?.(e.pointerId);
       } catch {
-        // ignore if synthetic or unsupported
+        // ignore if synthetic
       }
     });
 
@@ -228,7 +236,6 @@ export class HUD {
     joy.addEventListener('pointercancel', onJoyEnd);
     joy.addEventListener('lostpointercapture', () => resetJoystick());
 
-    // Multi-touch Hold Buttons (Protect & Run) via Pointer Capture
     const bindHoldButton = (btn, setter) => {
       const activeIds = new Set();
       const sync = () => {
@@ -243,7 +250,7 @@ export class HUD {
         try {
           btn.setPointerCapture?.(e.pointerId);
         } catch {
-          // ignore if synthetic or unsupported
+          // ignore
         }
       });
       const release = (e) => {
@@ -264,7 +271,6 @@ export class HUD {
     bindHoldButton(protectBtn, (on) => this.input.setMobileProtect(on));
     bindHoldButton(runBtn, (on) => this.input.setMobileSprint(on));
 
-    // Tap Action Buttons (Interact & Map)
     interactBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       interactBtn.classList.add('active');
@@ -289,10 +295,24 @@ export class HUD {
     }, durationMs);
   }
 
+  showCoinToast(amount, reason) {
+    if (this._coinToastTimer) clearTimeout(this._coinToastTimer);
+    this.coinToastEl.innerHTML = `<span class="coin-orb">&#10022;</span> +${amount} Light Coins &bull; ${reason}`;
+    this.coinToastEl.classList.remove('hidden');
+    this._coinToastTimer = setTimeout(() => {
+      this.coinToastEl.classList.add('hidden');
+    }, 2600);
+  }
+
+  setHighContrast(enabled) {
+    this.el.classList.toggle('high-contrast', Boolean(enabled));
+  }
+
   update({
     flameStability,
     litLamps,
     totalLamps,
+    lightCoins,
     elapsedSeconds,
     objective,
     windAngle,
@@ -307,6 +327,7 @@ export class HUD {
     this.flameFill.classList.toggle('critical', pct <= 25);
 
     this.lampsCount.textContent = `${litLamps} / ${totalLamps}`;
+    this.coinCount.textContent = String(lightCoins ?? 0);
     this.timerEl.textContent = formatTime(elapsedSeconds);
     this.objTitle.textContent = objective.title;
     this.objDetail.textContent = objective.detail;
@@ -338,11 +359,7 @@ export class HUD {
     this.el.classList.add('hidden');
     this.promptEl.classList.add('hidden');
     this.orientOverlay.classList.add('hidden');
+    this.coinToastEl.classList.add('hidden');
     this.input.resetAll();
-  }
-
-  dispose() {
-    window.removeEventListener('resize', this._onViewportChange);
-    window.removeEventListener('orientationchange', this._onViewportChange);
   }
 }

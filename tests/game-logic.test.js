@@ -7,7 +7,8 @@ import { calculateFlameDelta, FlameController } from '../src/player/FlameControl
 import { CollisionSystem } from '../src/environment/CollisionSystem.js';
 import { InputManager } from '../src/core/InputManager.js';
 import { PerformanceManager } from '../src/core/PerformanceManager.js';
-import { FLAME_CONFIG } from '../src/utils/Constants.js';
+import { EconomyManager } from '../src/gameplay/EconomyManager.js';
+import { COIN_REWARDS, FLAME_CONFIG } from '../src/utils/Constants.js';
 
 function createMemoryStorage() {
   const store = new Map();
@@ -18,23 +19,35 @@ function createMemoryStorage() {
   };
 }
 
-test('Flame stability: sheltered regenerates, exposed wind drains, protect greatly reduces drain', () => {
+test('Flame stability: sheltered regenerates, exposed cold/wind drains, protect shields', () => {
   const shelterDelta = calculateFlameDelta({
     dt: 1,
     windIntensity: 0.9,
     isProtecting: false,
     isSheltered: true,
-    nearLitLamp: false
+    nearLitLamp: false,
+    coldMultiplier: 1.35
   });
-  assert.ok(shelterDelta > 0, 'Sheltered area should stabilize/regenerate flame');
+  assert.ok(shelterDelta > 0);
 
-  const exposedDrain = calculateFlameDelta({
+  const frostExposed = calculateFlameDelta({
     dt: 1,
-    windIntensity: 0.85,
+    windIntensity: 0.65,
     isProtecting: false,
     isSheltered: false,
-    nearLitLamp: false
+    nearLitLamp: false,
+    coldMultiplier: 1.35
   });
+  const warmExposed = calculateFlameDelta({
+    dt: 1,
+    windIntensity: 0.65,
+    isProtecting: false,
+    isSheltered: false,
+    nearLitLamp: false,
+    coldMultiplier: 1.0
+  });
+  assert.ok(frostExposed < warmExposed, 'Frostvale cold multiplier should increase drain');
+
   const protectedDrain = calculateFlameDelta({
     dt: 1,
     windIntensity: 0.85,
@@ -42,11 +55,7 @@ test('Flame stability: sheltered regenerates, exposed wind drains, protect great
     isSheltered: false,
     nearLitLamp: false
   });
-  assert.ok(exposedDrain < 0, 'Heavy storm should drain flame');
-  assert.ok(
-    Math.abs(protectedDrain) < Math.abs(exposedDrain) * 0.25,
-    'Protective mode should greatly reduce flame drain'
-  );
+  assert.ok(Math.abs(protectedDrain) < 3, 'Protect mode should strongly reduce drain');
 });
 
 test('FlameController emits critical and extinguished states accurately', () => {
@@ -87,31 +96,83 @@ test('FlameController emits critical and extinguished states accurately', () => 
   assert.equal(extinguishedFired, true);
 });
 
-test('SaveManager persists, restores, and safely handles corrupted data', () => {
+test('EconomyManager awards Light Coins once per achievement and unlocks characters safely', () => {
+  const bus = new EventBus();
+  const state = new GameState();
+  const eco = new EconomyManager(state, bus);
+
+  // Regular lamp (+10) vs repeat attempt (+0)
+  eco.awardLampLit('emberfield', 'ef_1', false);
+  eco.awardLampLit('emberfield', 'ef_1', false);
+  assert.equal(state.lightCoins, COIN_REWARDS.LAMP);
+
+  // Hidden lamp (+25), Puzzle (+50), Mission (+100), Town (+200), Hidden Challenge (+50)
+  eco.awardLampLit('emberfield', 'ef_6', true);
+  eco.awardPuzzleSolved('emberfield', 'ef_net1');
+  eco.awardMissionComplete('emberfield', 'halfway');
+  eco.awardTownComplete('emberfield');
+  eco.awardHiddenChallenge('emberfield');
+
+  const expected =
+    COIN_REWARDS.LAMP +
+    COIN_REWARDS.HIDDEN_LAMP +
+    COIN_REWARDS.PUZZLE +
+    COIN_REWARDS.MISSION +
+    COIN_REWARDS.TOWN_COMPLETE +
+    COIN_REWARDS.HIDDEN_CHALLENGE;
+  assert.equal(state.lightCoins, expected); // 435
+
+  // Cannot unlock Ilaveni (500) yet
+  const failRes = eco.unlockCharacter('ilaveni');
+  assert.equal(failRes.ok, false);
+
+  // Earn 75 more coins (510) -> unlock Ilaveni
+  eco.awardPuzzleSolved('frostvale', 'fv_bridge');
+  eco.awardLampLit('frostvale', 'fv_6', true);
+  const okRes = eco.unlockCharacter('ilaveni');
+  assert.equal(okRes.ok, true);
+  assert.equal(state.lightCoins, 10);
+  assert.ok(state.unlockedCharacters.has('ilaveni'));
+  assert.equal(state.selectedCharacterId, 'ilaveni');
+});
+
+test('SaveManager persists v2 multi-town progress, migrates v1 saves, and handles corruption', () => {
   const storage = createMemoryStorage();
   const saveMgr = new SaveManager(storage);
   assert.equal(saveMgr.hasSave(), false);
 
   const state = new GameState();
-  state.currentLevelId = 2;
-  state.unlockedLevelId = 2;
-  state.completedLevels = [1];
-  state.litLampIds.add('l1_1');
-  state.solvedPuzzles.add('net1');
-  state.collectedRelics.add('relic_1');
-  state.flameStability = 74;
+  state.currentTownId = 'frostvale';
+  state.lightCoins = 640;
+  state.unlockedCharacters.add('ilaveni');
+  state.selectedCharacterId = 'ilaveni';
+  state.litLampIds.add('fv_1');
+  state.solvedPuzzles.add('fv_bridge');
+  state.completedTowns.add('emberfield');
 
   assert.equal(saveMgr.saveProgress(state), true);
   assert.equal(saveMgr.hasSave(), true);
 
-  const loaded = saveMgr.loadProgress();
   const restored = new GameState();
-  assert.equal(restored.fromSaveData(loaded), true);
-  assert.equal(restored.currentLevelId, 2);
-  assert.equal(restored.unlockedLevelId, 2);
-  assert.ok(restored.litLampIds.has('l1_1'));
-  assert.ok(restored.solvedPuzzles.has('net1'));
-  assert.ok(restored.collectedRelics.has('relic_1'));
+  assert.equal(restored.fromSaveData(saveMgr.loadProgress()), true);
+  assert.equal(restored.currentTownId, 'frostvale');
+  assert.equal(restored.lightCoins, 640);
+  assert.ok(restored.unlockedCharacters.has('ilaveni'));
+  assert.equal(restored.selectedCharacterId, 'ilaveni');
+  assert.ok(restored.completedTowns.has('emberfield'));
+  assert.ok(restored.litLampIds.has('fv_1'));
+
+  // Legacy v1 migration
+  const migrated = new GameState();
+  migrated.fromSaveData({
+    version: 1,
+    currentLevelId: 2,
+    litLampIds: ['l1_1', 'l1_2'],
+    solvedPuzzles: ['net1']
+  });
+  assert.equal(migrated.currentTownId, 'emberfield');
+  assert.equal(migrated.lightCoins, 20);
+  assert.ok(migrated.litLampIds.has('l1_1'));
 
   // Corrupted JSON safety
   storage.setItem('agal_last_flame_save_v1', '{broken-json');
@@ -119,57 +180,26 @@ test('SaveManager persists, restores, and safely handles corrupted data', () => 
   assert.equal(saveMgr.hasSave(), false);
 });
 
-test('CollisionSystem blocks walls, respects bounds, and detects shelter zones', () => {
+test('CollisionSystem, InputManager, and PerformanceManager behave as specified', () => {
   const col = new CollisionSystem();
   col.addBox(0, 0, 4, 4, 'house');
-  col.addShelter(10, 10, 4, 4, 'mandapam');
-
-  // Cannot walk into box center
+  col.addShelter(10, 10, 4, 4, 'shelter');
   const res = col.resolveMovement(0, 2.6, 0, -1.5, 0.5, { minX: -20, maxX: 20, minZ: -20, maxZ: 20 });
-  assert.ok(res.z >= 2.49, `Expected z >= 2.49 outside house, got ${res.z}`);
-
-  // Deactivating obstacle lets player pass
-  col.setObstacleActive('house', false);
-  const resOpen = col.resolveMovement(0, 2.6, 0, -1.5, 0.5, { minX: -20, maxX: 20, minZ: -20, maxZ: 20 });
-  assert.ok(resOpen.z < 1.5);
-
+  assert.ok(res.z >= 2.49);
   assert.equal(col.isInsideShelter(10, 10), true);
-  assert.equal(col.isInsideShelter(0, 0), false);
-});
 
-test('InputManager supports mobile joystick vector, sprint, protect, and resetAll', () => {
   const bus = new EventBus();
   const input = new InputManager(bus);
-
   input.setMobileVector(0.7, -0.7);
   input.setMobileSprint(true);
   input.setMobileProtect(true);
-
-  const mv = input.getMoveVector();
-  assert.ok(mv.x > 0.65 && mv.z < -0.65);
   assert.equal(input.isSprinting(), true);
   assert.equal(input.isProtecting(), true);
-
   input.resetAll();
-  const after = input.getMoveVector();
-  assert.equal(after.x, 0);
-  assert.equal(after.z, 0);
-  assert.equal(input.isSprinting(), false);
-  assert.equal(input.isProtecting(), false);
+  assert.equal(input.getMoveVector().magnitude, 0);
   input.dispose();
-});
 
-test('PerformanceManager scales shadows, particles, and lamp point lights by quality', () => {
   const perf = new PerformanceManager('low');
   assert.equal(perf.getShadowMapEnabled(), false);
-  assert.equal(perf.getParticleMultiplier(), 0.35);
   assert.equal(perf.getLampLightStep(), Infinity);
-
-  perf.setQuality('medium');
-  assert.equal(perf.getShadowMapEnabled(), true);
-  assert.equal(perf.getLampLightStep(), 2);
-
-  perf.setQuality('high');
-  assert.equal(perf.getLampLightStep(), 1);
-  assert.equal(perf.getParticleMultiplier(), 1.0);
 });

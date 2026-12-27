@@ -1,4 +1,4 @@
-import { LEVEL_DEFS } from '../utils/Constants.js';
+import { getTownDef } from '../world/WorldDefs.js';
 
 export class ObjectiveManager {
   constructor(gameState, lampManager) {
@@ -7,54 +7,51 @@ export class ObjectiveManager {
   }
 
   getCurrentObjective() {
-    const level = LEVEL_DEFS.find((l) => l.id === this.state.currentLevelId) || LEVEL_DEFS[0];
-    const counts = this.lamps.getLevelCounts(level.id);
+    const town = getTownDef(this.state.currentTownId);
+    const counts = this.lamps.getTotalCounts();
 
-    if (level.id === 1) {
-      const netDone = this.state.solvedPuzzles.has('net1');
-      if (counts.lit < counts.total) {
+    if (town.id === 'emberfield') {
+      if (!this.state.solvedPuzzles.has('ef_net2')) {
         return {
-          title: level.name,
-          detail: `Light Agal lamps along the street (${counts.lit}/${counts.total})${
-            netDone ? '' : ' & solve the Courtyard Network'
-          }`
+          title: `${town.name} – ${town.subtitle}`,
+          detail: `Light lamps (${counts.lit}/${counts.total}) & solve courtyard + northern sequence`
         };
       }
       return {
-        title: level.name,
-        detail: 'Walk north through the opened gate to enter The Wind\'s Trial'
+        title: `${town.name} – ${town.subtitle}`,
+        detail: `Ascend north and ignite the ${town.beaconName}`
       };
     }
 
-    if (level.id === 2) {
-      if (!this.state.solvedPuzzles.has('net2')) {
+    if (town.id === 'frostvale') {
+      if (!this.state.solvedPuzzles.has('fv_bridge')) {
         return {
-          title: level.name,
-          detail: `Hold SPACE in gusts; light Wind-Stones in order (${counts.lit}/${counts.total} lamps)`
+          title: `${town.name} – ${town.subtitle}`,
+          detail: `Thaw the frozen bridge crystals (${counts.lit}/${counts.total} lamps)`
+        };
+      }
+      if (!this.state.solvedPuzzles.has('fv_summit')) {
+        return {
+          title: `${town.name} – ${town.subtitle}`,
+          detail: `Light Alpine Stars in order (Blue → Gold → Emerald) (${counts.lit}/${counts.total})`
         };
       }
       return {
-        title: level.name,
-        detail: 'Pass north into The Hidden Village'
+        title: `${town.name} – ${town.subtitle}`,
+        detail: `Climb the snowy ridge to kindle the ${town.beaconName}`
       };
     }
 
-    if (level.id === 3) {
-      if (!this.state.solvedPuzzles.has('net3')) {
-        return {
-          title: level.name,
-          detail: `Awaken the 3-stage ancient lamp network (${counts.lit}/${counts.total} lamps)`
-        };
-      }
+    // Mistwood
+    if (!this.state.solvedPuzzles.has('mw_cascade')) {
       return {
-        title: level.name,
-        detail: 'Ascend north toward the Sacred Hill'
+        title: `${town.name} – ${town.subtitle}`,
+        detail: `Part the forest fog & awaken Spirit Cascade (${counts.lit}/${counts.total} lamps)`
       };
     }
-
     return {
-      title: level.name,
-      detail: 'Climb the Sacred Hill and ignite the Mahadeepam Beacon'
+      title: `${town.name} – ${town.subtitle}`,
+      detail: `Walk north to awaken the ${town.beaconName}`
     };
   }
 }

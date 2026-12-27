@@ -1,57 +1,102 @@
-import { GAME_TITLE } from '../utils/Constants.js';
 import { formatTime } from '../utils/Helpers.js';
 
 export class VictoryScreen {
-  constructor(root, { onPlayAgain, onMainMenu }) {
+  constructor(root, { onNextTown, onWorldMap, onPlayAgain, onMainMenu }) {
     this.root = root;
     this.el = document.createElement('div');
     this.el.className = 'modal-backdrop hidden';
     this.el.innerHTML = `
       <div class="panel-card modal-box fade-in" style="text-align:center;">
-        <div class="menu-kicker">Journey Completed</div>
-        <h2 style="font-family:var(--font-display); color:var(--gold-bright); font-size:1.85rem; margin:0.2rem 0 0.6rem;">
-          ${GAME_TITLE}
+        <div class="menu-kicker" data-role="kicker">Town Restored</div>
+        <h2 data-role="title" style="font-family:var(--font-display); color:var(--gold-bright); font-size:1.75rem; margin:0.2rem 0 0.5rem;">
+          Town Illuminated
         </h2>
-        <p style="font-style:italic; color:#ffe6b3; line-height:1.55; margin:0 0 0.8rem;">
-          "I carried the last flame. But it was the light of everyone that brought our village back."
+        <p style="font-style:italic; color:#ffe6b3; line-height:1.5; margin:0 0 0.85rem;">
+          "I carried the last flame, yet it was the light of everyone that brought the town back to life."
         </p>
 
         <div class="stats-grid">
           <div class="stat-card">
+            <div class="label">Coins Earned</div>
+            <div class="val" data-role="coins-earned">+0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Light Coins</div>
+            <div class="val" data-role="coins-total">0</div>
+          </div>
+          <div class="stat-card">
             <div class="label">Lamps Illuminated</div>
             <div class="val" data-role="lamps">0 / 0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Puzzles Completed</div>
+            <div class="val" data-role="puzzles">0 / 2</div>
           </div>
           <div class="stat-card">
             <div class="label">Completion Time</div>
             <div class="val" data-role="time">00:00</div>
           </div>
           <div class="stat-card">
-            <div class="label">Relics Discovered</div>
+            <div class="label">Hidden Relics</div>
             <div class="val" data-role="relics">0 / 3</div>
-          </div>
-          <div class="stat-card">
-            <div class="label">Final Score</div>
-            <div class="val" data-role="score">0</div>
           </div>
         </div>
 
-        <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
-          <button class="btn btn-primary" data-action="again">Play Again</button>
-          <button class="btn btn-ghost" data-action="menu">Main Menu</button>
+        <div class="victory-achievements" data-role="achievements"></div>
+
+        <div style="display:flex; gap:0.65rem; justify-content:center; flex-wrap:wrap; margin-top:1rem;">
+          <button class="btn btn-primary" data-action="next-town" type="button">Next Town</button>
+          <button class="btn" data-action="world-map" type="button">World Map</button>
+          <button class="btn btn-ghost" data-action="again" type="button">Replay</button>
+          <button class="btn btn-ghost" data-action="menu" type="button">Main Menu</button>
         </div>
       </div>
     `;
 
+    this.nextBtn = this.el.querySelector('[data-action="next-town"]');
+    this.nextBtn.addEventListener('click', onNextTown);
+    this.el.querySelector('[data-action="world-map"]').addEventListener('click', onWorldMap);
     this.el.querySelector('[data-action="again"]').addEventListener('click', onPlayAgain);
     this.el.querySelector('[data-action="menu"]').addEventListener('click', onMainMenu);
     this.root.appendChild(this.el);
   }
 
-  show({ litLamps, totalLamps, elapsedSeconds, collectibles, totalCollectibles, score }) {
+  show({
+    townName,
+    townSubtitle,
+    coinsEarned,
+    totalCoins,
+    litLamps,
+    totalLamps,
+    puzzlesSolved,
+    totalPuzzles,
+    elapsedSeconds,
+    collectibles,
+    totalCollectibles,
+    achievements = [],
+    nextTownName = null
+  }) {
+    this.el.querySelector('[data-role="kicker"]').textContent = `${townName} Restored`;
+    this.el.querySelector('[data-role="title"]').textContent = `${townName} – ${townSubtitle}`;
+    this.el.querySelector('[data-role="coins-earned"]').textContent = `+${coinsEarned}`;
+    this.el.querySelector('[data-role="coins-total"]').textContent = String(totalCoins);
     this.el.querySelector('[data-role="lamps"]').textContent = `${litLamps} / ${totalLamps}`;
+    this.el.querySelector('[data-role="puzzles"]').textContent = `${puzzlesSolved} / ${totalPuzzles}`;
     this.el.querySelector('[data-role="time"]').textContent = formatTime(elapsedSeconds);
     this.el.querySelector('[data-role="relics"]').textContent = `${collectibles} / ${totalCollectibles}`;
-    this.el.querySelector('[data-role="score"]').textContent = String(score);
+
+    const achEl = this.el.querySelector('[data-role="achievements"]');
+    achEl.innerHTML = achievements
+      .map((a) => `<span class="trait-chip">${a}</span>`)
+      .join('');
+
+    if (nextTownName) {
+      this.nextBtn.textContent = `Continue to ${nextTownName}`;
+      this.nextBtn.classList.remove('hidden');
+    } else {
+      this.nextBtn.classList.add('hidden');
+    }
+
     this.el.classList.remove('hidden');
   }
 
@@ -69,12 +114,12 @@ export class ExtinguishedOverlay {
       <div class="panel-card modal-box fade-in" style="max-width:420px; text-align:center;">
         <h2 style="font-family:var(--font-display); color:#ff867c; margin-top:0;">The Flame Faded</h2>
         <p style="color:var(--text-primary); line-height:1.55;">
-          The storm wind overwhelmed Arivan's lantern. Shield your flame with <strong>SPACE</strong>
-          and rest beneath stone shelters to keep it burning!
+          The storm wind overwhelmed your lantern. Hold <strong>SPACE</strong> or <strong>SHIELD</strong>
+          and rest beneath stone shelters to keep the flame alive.
         </p>
         <div class="menu-actions" style="margin-top:1.2rem;">
-          <button class="btn btn-primary" data-action="retry">Restart from Checkpoint</button>
-          <button class="btn btn-ghost" data-action="menu">Main Menu</button>
+          <button class="btn btn-primary" data-action="retry" type="button">Restart from Checkpoint</button>
+          <button class="btn btn-ghost" data-action="menu" type="button">Main Menu</button>
         </div>
       </div>
     `;

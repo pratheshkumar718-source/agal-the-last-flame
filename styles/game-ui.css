@@ -228,6 +228,33 @@
   pointer-events: none;
 }
 
+.coin-toast {
+  position: fixed;
+  top: 4.5rem;
+  right: 1.2rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(26, 22, 46, 0.94);
+  border: 1px solid var(--gold-bright);
+  color: #ffe7a6;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(255, 168, 48, 0.28);
+  z-index: 36;
+  pointer-events: none;
+}
+
+.hud-root.high-contrast .hud-pill,
+.hud-root.high-contrast .hud-icon-btn {
+  background: rgba(6, 8, 18, 0.96);
+  border-width: 2px;
+  border-color: #ffe28a;
+}
+
+.hud-coin-stat {
+  border-color: rgba(255, 206, 108, 0.48);
+}
+
 /* Dialogue Box */
 .dialogue-box {
   position: absolute;
@@ -497,11 +524,11 @@
     gap: 0.35rem;
   }
   .hud-pill {
-    padding: 0.36rem 0.56rem;
+    padding: 0.34rem 0.48rem;
     border-radius: 10px;
   }
   .flame-meter-box {
-    min-width: 132px;
+    min-width: 108px;
   }
   .hud-stat-value {
     font-size: 0.88rem;
@@ -543,11 +570,11 @@
     gap: 0.45rem;
   }
   .hud-pill {
-    padding: 0.3rem 0.52rem;
+    padding: 0.28rem 0.44rem;
     border-radius: 9px;
   }
   .flame-meter-box {
-    min-width: 118px;
+    min-width: 96px;
   }
   .flame-meter-head {
     font-size: 0.68rem;
@@ -563,8 +590,8 @@
     font-size: 0.84rem;
   }
   .objective-banner {
-    max-width: 34vw;
-    padding: 0.28rem 0.52rem;
+    max-width: 24vw;
+    padding: 0.26rem 0.45rem;
   }
   .objective-level {
     font-size: 0.62rem;

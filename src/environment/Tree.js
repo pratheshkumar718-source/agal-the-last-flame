@@ -1,13 +1,21 @@
 import * as THREE from 'three';
 
 /**
- * Reusable stylized low-poly South Indian coconut palm and shade trees with wind sway.
+ * Reusable stylized trees across Emberfield (coconut palms), Frostvale (snowy pines),
+ * and Mistwood (ancient mossy canopy trees) with gentle wind sway.
  */
 export class TreeBuilder {
   constructor() {
     this.trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4b35, roughness: 0.9 });
     this.frondMat = new THREE.MeshStandardMaterial({ color: 0x264b2c, roughness: 0.82 });
     this.canopyMat = new THREE.MeshStandardMaterial({ color: 0x24462c, roughness: 0.85 });
+    this.pineMat = new THREE.MeshStandardMaterial({ color: 0x1e4238, roughness: 0.86 });
+    this.snowCapMat = new THREE.MeshStandardMaterial({ color: 0xe6effa, roughness: 0.72 });
+    this.mistCanopyMat = new THREE.MeshStandardMaterial({ color: 0x1b4c42, roughness: 0.84 });
+    this.swayNodes = [];
+  }
+
+  clear() {
     this.swayNodes = [];
   }
 
@@ -47,26 +55,58 @@ export class TreeBuilder {
     return group;
   }
 
-  createShadeTree(x, z, scale = 1.0) {
+  createPineTree(x, z, scale = 1.0) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     group.scale.setScalar(scale);
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.5, 8), this.trunkMat);
-    trunk.position.y = 1.25;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 7), this.trunkMat);
+    trunk.position.y = 0.9;
     trunk.castShadow = true;
     group.add(trunk);
 
     const crown = new THREE.Group();
-    crown.position.y = 2.6;
-    const puffs = [
+    crown.position.y = 1.7;
+    const tiers = [
+      { r: 1.55, h: 2.0, y: 0.8 },
+      { r: 1.2, h: 1.75, y: 2.0 },
+      { r: 0.82, h: 1.4, y: 3.05 }
+    ];
+    for (const t of tiers) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 7), this.pineMat);
+      cone.position.y = t.y;
+      cone.castShadow = true;
+      crown.add(cone);
+
+      const snow = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.72, t.h * 0.45, 7), this.snowCapMat);
+      snow.position.y = t.y + t.h * 0.28;
+      crown.add(snow);
+    }
+    group.add(crown);
+    this.swayNodes.push({ node: crown, phase: Math.random() * Math.PI * 2, strength: 0.04 });
+    return group;
+  }
+
+  createShadeTree(x, z, scale = 1.0, misty = false) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.7, 8), this.trunkMat);
+    trunk.position.y = 1.35;
+    trunk.castShadow = true;
+    group.add(trunk);
+
+    const crown = new THREE.Group();
+    crown.position.y = 2.8;
+    const mat = misty ? this.mistCanopyMat : this.canopyMat;
+    for (const [px, py, pz, r] of [
       [0, 0.3, 0, 1.55],
       [0.9, -0.1, 0.4, 1.1],
       [-0.85, 0, -0.45, 1.15],
       [0.15, 0.1, -0.85, 1.05]
-    ];
-    for (const [px, py, pz, r] of puffs) {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), this.canopyMat);
+    ]) {
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
       leaf.position.set(px, py, pz);
       leaf.castShadow = true;
       leaf.receiveShadow = true;

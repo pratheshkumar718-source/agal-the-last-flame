@@ -8,6 +8,12 @@ export class CollisionSystem {
     this.worldBounds = { minX: -40, maxX: 40, minZ: -175, maxZ: 46 };
   }
 
+  clear() {
+    this.boxes = [];
+    this.circles = [];
+    this.shelters = [];
+  }
+
   addBox(x, z, width, depth, id = null, active = true) {
     this.boxes.push({
       id,

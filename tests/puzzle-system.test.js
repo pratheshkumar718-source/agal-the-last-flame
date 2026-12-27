@@ -4,7 +4,6 @@ import { GameState } from '../src/core/GameState.js';
 import { EventBus } from '../src/utils/EventBus.js';
 import { LampManager } from '../src/gameplay/LampManager.js';
 import { PuzzleManager } from '../src/gameplay/PuzzleManager.js';
-import { LevelManager } from '../src/gameplay/LevelManager.js';
 
 function createMockLamp(id, levelId, puzzleTag = null, hiddenUntilReveal = false) {
   return {
@@ -31,7 +30,7 @@ function createMockLamp(id, levelId, puzzleTag = null, hiddenUntilReveal = false
   };
 }
 
-function createMockVillage() {
+function createMockWorld() {
   return {
     openGates: [],
     revealedPaths: [],
@@ -47,94 +46,95 @@ function createMockVillage() {
 test('LampManager prevents double-lighting the same lamp', () => {
   const state = new GameState();
   const bus = new EventBus();
-  const l1 = createMockLamp('l1_1', 1);
+  const l1 = createMockLamp('ef_1', 1);
   const mgr = new LampManager([l1], state, bus);
 
   let litEvents = 0;
   bus.on('lamp:lit', () => litEvents++);
 
-  assert.equal(mgr.igniteLamp('l1_1'), true);
-  assert.equal(mgr.igniteLamp('l1_1'), false);
+  assert.equal(mgr.igniteLamp('ef_1'), true);
+  assert.equal(mgr.igniteLamp('ef_1'), false);
   assert.equal(litEvents, 1);
-  assert.equal(state.litLampIds.size, 1);
 });
 
-test('Network 1 & Network 2 & Network 3 puzzles unlock properly and reject out-of-order Network 2', () => {
+test('Emberfield, Frostvale, and Mistwood puzzles solve, reveal paths, and open gates', () => {
   const state = new GameState();
   const bus = new EventBus();
-  const village = createMockVillage();
+  const world = createMockWorld();
 
   const lamps = [
-    createMockLamp('l1_5', 1, 'net1_hub'),
-    createMockLamp('l1_6', 1, 'net1_wing', true),
-    createMockLamp('l1_7', 1, 'net1_wing', true),
-    createMockLamp('l2_3', 2, 'net2_step1'),
-    createMockLamp('l2_4', 2, 'net2_step2'),
-    createMockLamp('l2_5', 2, 'net2_step3'),
-    createMockLamp('l3_1', 3, 'net3_s1'),
-    createMockLamp('l3_2', 3, 'net3_s1'),
-    createMockLamp('l3_3', 3, 'net3_s2', true),
-    createMockLamp('l3_4', 3, 'net3_s2', true),
-    createMockLamp('l3_5', 3, 'net3_s3', true),
-    createMockLamp('l3_6', 3, 'net3_s3', true)
+    // Emberfield
+    createMockLamp('ef_5', 1, 'ef_net1_hub'),
+    createMockLamp('ef_6', 1, 'ef_net1_wing', true),
+    createMockLamp('ef_7', 1, 'ef_net1_wing', true),
+    createMockLamp('ef_9', 1, 'ef_seq_1'),
+    createMockLamp('ef_10', 1, 'ef_seq_2'),
+    createMockLamp('ef_11', 1, 'ef_seq_3'),
+    // Frostvale
+    createMockLamp('fv_4', 2, 'fv_bridge_crystal'),
+    createMockLamp('fv_5', 2, 'fv_bridge_crystal'),
+    createMockLamp('fv_6', 2, 'fv_snow_path', true),
+    createMockLamp('fv_7', 2, 'fv_snow_path', true),
+    createMockLamp('fv_8', 2, 'fv_seq_1'),
+    createMockLamp('fv_9', 2, 'fv_seq_2'),
+    createMockLamp('fv_10', 2, 'fv_seq_3'),
+    // Mistwood
+    createMockLamp('mw_3', 3, 'mw_grove_hub'),
+    createMockLamp('mw_4', 3, 'mw_grove_hub'),
+    createMockLamp('mw_5', 3, 'mw_grove_hidden', true),
+    createMockLamp('mw_6', 3, 'mw_grove_hidden', true),
+    createMockLamp('mw_7', 3, 'mw_cascade_1'),
+    createMockLamp('mw_8', 3, 'mw_cascade_1'),
+    createMockLamp('mw_9', 3, 'mw_cascade_2', true),
+    createMockLamp('mw_10', 3, 'mw_cascade_2', true)
   ];
 
   const lampMgr = new LampManager(lamps, state, bus);
-  const puzzles = new PuzzleManager(lampMgr, village, state, bus);
+  const puzzles = new PuzzleManager(lampMgr, world, state, bus);
   bus.on('lamp:lit', (lamp) => puzzles.onLampLit(lamp));
 
-  // Network 1: hub reveals wings, lighting both solves net1
-  assert.equal(lampMgr.getLamp('l1_6').revealed, false);
-  lampMgr.igniteLamp('l1_5');
-  assert.equal(lampMgr.getLamp('l1_6').revealed, true);
-  assert.equal(lampMgr.getLamp('l1_7').revealed, true);
-  lampMgr.igniteLamp('l1_6');
-  lampMgr.igniteLamp('l1_7');
-  assert.ok(state.solvedPuzzles.has('net1'));
+  // Emberfield hub + sequence
+  lampMgr.igniteLamp('ef_5');
+  assert.equal(lampMgr.getLamp('ef_6').revealed, true);
+  lampMgr.igniteLamp('ef_6');
+  lampMgr.igniteLamp('ef_7');
+  assert.ok(state.solvedPuzzles.has('ef_net1'));
 
-  // Network 2: wrong order resets
-  lampMgr.igniteLamp('l2_4'); // step2 before step1!
-  assert.equal(lampMgr.getLamp('l2_4').lit, false);
-  assert.equal(state.solvedPuzzles.has('net2'), false);
+  lampMgr.igniteLamp('ef_10'); // out of order resets
+  assert.equal(lampMgr.getLamp('ef_10').lit, false);
+  lampMgr.igniteLamp('ef_9');
+  lampMgr.igniteLamp('ef_10');
+  lampMgr.igniteLamp('ef_11');
+  assert.ok(state.solvedPuzzles.has('ef_net2'));
+  assert.ok(world.openGates.includes('gate_ef_north'));
 
-  // Correct order solves net2 and opens gate_l2_l3
-  lampMgr.igniteLamp('l2_3');
-  lampMgr.igniteLamp('l2_4');
-  lampMgr.igniteLamp('l2_5');
-  assert.ok(state.solvedPuzzles.has('net2'));
-  assert.ok(village.openGates.includes('gate_l2_l3'));
+  // Frostvale bridge thaw + snow path reveal + alpine sequence
+  lampMgr.igniteLamp('fv_4');
+  lampMgr.igniteLamp('fv_5');
+  assert.ok(state.solvedPuzzles.has('fv_bridge'));
+  assert.ok(world.openGates.includes('gate_fv_bridge'));
+  assert.equal(lampMgr.getLamp('fv_6').revealed, true);
 
-  // Network 3: 3-stage cascade reveals stages, secret path, and opens gate_l3_final
-  lampMgr.igniteLamp('l3_1');
-  assert.equal(lampMgr.getLamp('l3_3').revealed, false);
-  lampMgr.igniteLamp('l3_2');
-  assert.equal(lampMgr.getLamp('l3_3').revealed, true);
-  lampMgr.igniteLamp('l3_3');
-  lampMgr.igniteLamp('l3_4');
-  assert.ok(village.revealedPaths.includes('net3_path'));
-  assert.equal(lampMgr.getLamp('l3_5').revealed, true);
-  lampMgr.igniteLamp('l3_5');
-  lampMgr.igniteLamp('l3_6');
-  assert.ok(state.solvedPuzzles.has('net3'));
-  assert.ok(village.openGates.includes('gate_l3_final'));
-});
+  lampMgr.igniteLamp('fv_8');
+  lampMgr.igniteLamp('fv_9');
+  lampMgr.igniteLamp('fv_10');
+  assert.ok(state.solvedPuzzles.has('fv_summit'));
+  assert.ok(world.openGates.includes('gate_fv_summit'));
 
-test('LevelManager unlocks Level 2 when all 10 Level 1 lamps are lit', () => {
-  const state = new GameState();
-  const bus = new EventBus();
-  const village = createMockVillage();
-  const lamps = Array.from({ length: 10 }, (_, i) => createMockLamp(`l1_${i + 1}`, 1));
-  const lampMgr = new LampManager(lamps, state, bus);
+  // Mistwood grove + 3-stage cascade
+  lampMgr.igniteLamp('mw_3');
+  lampMgr.igniteLamp('mw_4');
+  assert.equal(lampMgr.getLamp('mw_5').revealed, true);
+  lampMgr.igniteLamp('mw_5');
+  lampMgr.igniteLamp('mw_6');
+  assert.ok(state.solvedPuzzles.has('mw_grove'));
 
-  const mockHouses = { setLevelWarmth() {} };
-  const mockLighting = { setProgress() {} };
-  const mockWind = { setBaseIntensity() {} };
-
-  const levelMgr = new LevelManager(state, lampMgr, village, mockHouses, mockLighting, mockWind, bus);
-  for (const l of lamps) lampMgr.igniteLamp(l.id);
-
-  levelMgr.evaluateProgress(0);
-  assert.ok(state.completedLevels.includes(1));
-  assert.equal(state.unlockedLevelId, 2);
-  assert.ok(village.openGates.includes('gate_l1_l2'));
+  lampMgr.igniteLamp('mw_7');
+  lampMgr.igniteLamp('mw_8');
+  assert.ok(world.revealedPaths.includes('mw_spirit_path'));
+  assert.equal(lampMgr.getLamp('mw_9').revealed, true);
+  lampMgr.igniteLamp('mw_9');
+  lampMgr.igniteLamp('mw_10');
+  assert.ok(state.solvedPuzzles.has('mw_cascade'));
+  assert.ok(world.openGates.includes('gate_mw_sanctuary'));
 });

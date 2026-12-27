@@ -229,8 +229,8 @@ async function run() {
     const stoppedVector = await pPage.evaluate(() => window.__AGAL_DEBUG__.player.input.getMoveVector());
     if (stoppedVector.magnitude !== 0) throw new Error('Joystick did not reset to 0 on release');
 
-    // Position near lamp l1_1, confirm LIGHT button glows available, and tap LIGHT to ignite
-    await pPage.evaluate(() => window.__AGAL_DEBUG__.player.setPosition(-3.2, 34.4, Math.PI));
+    // Position near lamp ef_1, confirm LIGHT button glows available, and tap LIGHT to ignite
+    await pPage.evaluate(() => window.__AGAL_DEBUG__.player.setPosition(-3.2, 32.4, Math.PI));
     await pPage.waitForSelector('[data-action="touch-interact"].available', { timeout: 4000 });
     await pPage.evaluate(() => {
       const btn = document.querySelector('[data-action="touch-interact"]');

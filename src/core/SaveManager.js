@@ -29,7 +29,11 @@ export class SaveManager {
 
   hasSave() {
     const data = this._safeRead(STORAGE_KEYS.SAVE);
-    return Boolean(data && typeof data === 'object' && Number.isInteger(data.currentLevelId));
+    return Boolean(
+      data &&
+        typeof data === 'object' &&
+        (typeof data.currentTownId === 'string' || Number.isInteger(data.currentLevelId))
+    );
   }
 
   loadProgress() {
@@ -66,6 +70,7 @@ export class SaveManager {
         typeof data.cameraSensitivity === 'number' ? data.cameraSensitivity : DEFAULT_SETTINGS.cameraSensitivity,
       muted: Boolean(data.muted),
       vibration: typeof data.vibration === 'boolean' ? data.vibration : DEFAULT_SETTINGS.vibration,
+      highContrastHUD: Boolean(data.highContrastHUD),
       bestTimeSeconds: typeof data.bestTimeSeconds === 'number' ? data.bestTimeSeconds : null
     };
   }

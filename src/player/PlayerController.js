@@ -25,7 +25,7 @@ export class PlayerController {
     this.arivan.group.rotation.y = this.facingYaw;
   }
 
-  update(dt, currentBounds) {
+  update(dt, currentBounds, groundYFn = null) {
     if (this.locked) return { isProtecting: false, moveRatio: 0 };
 
     const move = this.input.getMoveVector();
@@ -58,13 +58,7 @@ export class PlayerController {
       this.audio.playFootstep(isSprinting);
     }
 
-    // Smoothly elevate along Sacred Hill ramp (z < -126)
-    let groundY = 0;
-    if (this.position.z < -126) {
-      const hillProgress = Math.min(1, (-126 - this.position.z) / 36);
-      groundY = hillProgress * 4.5;
-    }
-    this.position.y = groundY;
+    this.position.y = groundYFn ? groundYFn(this.position.z) : 0;
 
     this.arivan.group.position.copy(this.position);
     this.arivan.group.rotation.y = this.facingYaw;

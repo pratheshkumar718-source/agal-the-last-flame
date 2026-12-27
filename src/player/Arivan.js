@@ -1,26 +1,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PlayerAnimation } from './PlayerAnimation.js';
+import { getCharacterDef, getCosmeticDef } from './CharacterRegistry.js';
 
 /**
- * Loads the official rigged Arivan GLB character via GLTFLoader,
- * preserves materials/proportions, attaches the dynamic golden flame PointLight & sparks
- * to the LanternMount bone, and provides an original stylized procedural character fallback
- * if GLB loading fails.
+ * Unified playable character loader supporting Arivan, Ilaveni, Kavin, and Maravan GLBs,
+ * cosmetic lantern/aura finishes, skeletal AnimationMixer playback, and procedural fallback.
  */
 export class Arivan {
   constructor() {
     this.group = new THREE.Group();
-    this.group.name = 'ArivanRoot';
+    this.group.name = 'PlayerCharacterRoot';
     this.modelRoot = null;
     this.animator = null;
     this.lanternAnchor = null;
     this.usingFallback = false;
     this.loadError = null;
+    this.currentCharacterId = 'arivan';
+    this.currentCosmeticId = 'classic';
 
-    // Lantern light + visual aura
     this.lanternLight = new THREE.PointLight(0xffa938, 5.8, 16.5, 1.5);
-    this.lanternLight.castShadow = false; // shadow handled selectively by key scene light for 60fps
+    this.lanternLight.castShadow = false;
     this.lanternHalo = this._createLanternHalo();
     this.protectDome = this._createProtectDome();
     this.group.add(this.protectDome);
@@ -29,12 +29,33 @@ export class Arivan {
     this._anchorPos = new THREE.Vector3();
     this._sparkData = this._createSparkPool();
     this.group.add(this._sparkData.points);
+    this._loader = new GLTFLoader();
+    this._cache = new Map();
   }
 
-  async load(modelUrl = './assets/models/arivan.glb') {
-    const loader = new GLTFLoader();
+  _clearCurrentModel() {
+    if (this.lanternAnchor && this.lanternAnchor.parent) {
+      this.lanternAnchor.remove(this.lanternLight);
+      this.lanternAnchor.remove(this.lanternHalo);
+      this.lanternAnchor.parent.remove(this.lanternAnchor);
+    }
+    this.lanternAnchor = null;
+    if (this.modelRoot) {
+      this.group.remove(this.modelRoot);
+      this.modelRoot = null;
+    }
+  }
+
+  async load(characterIdOrUrl = 'arivan', cosmeticId = 'classic') {
+    const isUrl = typeof characterIdOrUrl === 'string' && characterIdOrUrl.endsWith('.glb');
+    const charDef = isUrl ? getCharacterDef('arivan') : getCharacterDef(characterIdOrUrl);
+    const modelUrl = isUrl ? characterIdOrUrl : charDef.modelUrl;
+
+    this.currentCharacterId = charDef.id;
+    this._clearCurrentModel();
+
     try {
-      const gltf = await loader.loadAsync(modelUrl);
+      const gltf = await this._loader.loadAsync(modelUrl);
       this.modelRoot = gltf.scene;
       this.modelRoot.traverse((child) => {
         if (child.isMesh) {
@@ -46,11 +67,9 @@ export class Arivan {
 
       this.group.add(this.modelRoot);
 
-      // Attach dynamic flame light directly to the LanternMount bone so it tracks every animation frame
       const lanternBone = this.modelRoot.getObjectByName('LanternMount');
       if (lanternBone) {
         this.lanternAnchor = new THREE.Object3D();
-        // In LanternMount's local space, bind pose origin is (-0.21, 0.87, 0.08) and flame center is (-0.21, 0.80, 0.08).
         this.lanternAnchor.position.set(0, -0.07, 0);
         lanternBone.add(this.lanternAnchor);
         this.lanternAnchor.add(this.lanternLight);
@@ -64,24 +83,48 @@ export class Arivan {
 
       this.animator = new PlayerAnimation(this.modelRoot, gltf.animations || [], false);
       this.usingFallback = false;
+      this.loadError = null;
+      this.applyCosmetic(cosmeticId);
     } catch (err) {
-      console.error('[Arivan] Failed to load arivan.glb, activating stylized fallback character:', err);
+      console.error(`[CharacterLoader] Failed to load ${modelUrl}, using stylized fallback:`, err);
       this.loadError = err;
-      this._buildFallbackCharacter();
+      this._buildFallbackCharacter(charDef);
+      this.applyCosmetic(cosmeticId);
     }
   }
 
-  _buildFallbackCharacter() {
+  applyCosmetic(cosmeticId = 'classic') {
+    const cos = getCosmeticDef(cosmeticId);
+    this.currentCosmeticId = cos.id;
+    this.lanternLight.color.setHex(cos.lightHex);
+    this._sparkData.points.material.color.setHex(cos.flameHex);
+    this.protectDome.material.color.setHex(cos.lightHex);
+
+    if (this.modelRoot) {
+      this.modelRoot.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        if (child.name === 'LanternFlameOuter') {
+          child.material.color.setHex(cos.flameHex);
+          child.material.emissive.setHex(cos.flameHex);
+        } else if (child.name === 'LanternBrass' && cos.brassHex !== null) {
+          child.material.color.setHex(cos.brassHex);
+        }
+      });
+    }
+  }
+
+  _buildFallbackCharacter(charDef) {
     this.usingFallback = true;
     const bodyGroup = new THREE.Group();
     const torso = new THREE.Group();
     torso.position.y = 0.92;
     bodyGroup.add(torso);
 
+    const primaryHex = charDef?.palette?.[0] || '#1d2b6b';
     const matSkin = new THREE.MeshStandardMaterial({ color: 0x8e5638, roughness: 0.68 });
     const matHair = new THREE.MeshStandardMaterial({ color: 0x17131c, roughness: 0.86 });
-    const matVeshti = new THREE.MeshStandardMaterial({ color: 0xf0e8d6, roughness: 0.85 });
-    const matIndigo = new THREE.MeshStandardMaterial({ color: 0x1d2b6b, roughness: 0.82 });
+    const matLower = new THREE.MeshStandardMaterial({ color: 0xf0e8d6, roughness: 0.85 });
+    const matAccent = new THREE.MeshStandardMaterial({ color: primaryHex, roughness: 0.82 });
     const matBrass = new THREE.MeshStandardMaterial({ color: 0xd19a38, roughness: 0.35, metalness: 0.78 });
     const matFlame = new THREE.MeshStandardMaterial({
       color: 0xffb32c,
@@ -94,7 +137,7 @@ export class Arivan {
     chest.castShadow = true;
     torso.add(chest);
 
-    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.46, 0.28), matIndigo);
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.46, 0.28), matAccent);
     sash.position.set(0.03, 0.27, 0);
     sash.rotation.z = -0.52;
     torso.add(sash);
@@ -108,10 +151,10 @@ export class Arivan {
     hair.position.set(0, 0.70, -0.02);
     torso.add(hair);
 
-    const veshti = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.21, 0.68, 14), matVeshti);
-    veshti.position.y = 0.60;
-    veshti.castShadow = true;
-    bodyGroup.add(veshti);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.21, 0.68, 14), matLower);
+    lower.position.y = 0.60;
+    lower.castShadow = true;
+    bodyGroup.add(lower);
 
     const leftLeg = new THREE.Group();
     leftLeg.position.set(0.10, 0.55, 0);
@@ -150,6 +193,7 @@ export class Arivan {
     rightArm.add(lantern);
     torso.add(rightArm);
 
+    this.modelRoot = bodyGroup;
     this.group.add(bodyGroup);
     this.animator = new PlayerAnimation(bodyGroup, [], true, {
       bodyGroup,
@@ -240,7 +284,6 @@ export class Arivan {
     this.lanternHalo.scale.set(haloScale, haloScale, haloScale);
     this.lanternHalo.material.opacity = 0.45 + ratio * 0.45;
 
-    // Protective aura ring visibility
     const targetProtectOpacity = isProtecting ? 0.65 + Math.sin(this._flameTime * 6) * 0.15 : 0;
     this.protectDome.material.opacity = THREE.MathUtils.lerp(
       this.protectDome.material.opacity,
@@ -249,7 +292,6 @@ export class Arivan {
     );
     this.protectDome.rotation.y += dt * 1.4;
 
-    // Update lantern sparks in Arivan local space (reuse pre-allocated vector)
     const anchorPos = this._anchorPos.set(0, 0.85, 0.25);
     if (this.lanternAnchor) {
       this.lanternAnchor.getWorldPosition(anchorPos);

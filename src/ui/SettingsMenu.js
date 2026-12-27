@@ -12,7 +12,7 @@ export class SettingsMenu {
       <div class="panel-card modal-box fade-in">
         <div class="modal-header">
           <h2>Settings &amp; Controls</h2>
-          <button class="btn btn-ghost" data-action="close">Done</button>
+          <button class="btn btn-ghost" data-action="close" type="button">Done</button>
         </div>
 
         <div class="setting-row">
@@ -34,9 +34,9 @@ export class SettingsMenu {
         <div class="setting-row">
           <label for="set-quality">Graphics Quality</label>
           <select id="set-quality">
-            <option value="low" ${settings.quality === 'low' ? 'selected' : ''}>Low (Faster)</option>
-            <option value="medium" ${settings.quality === 'medium' ? 'selected' : ''}>Medium</option>
-            <option value="high" ${settings.quality === 'high' ? 'selected' : ''}>High (Shadows)</option>
+            <option value="low" ${settings.quality === 'low' ? 'selected' : ''}>Low (Battery Saver)</option>
+            <option value="medium" ${settings.quality === 'medium' ? 'selected' : ''}>Medium (Balanced)</option>
+            <option value="high" ${settings.quality === 'high' ? 'selected' : ''}>High (Full Shadows)</option>
           </select>
         </div>
         <div class="setting-row">
@@ -44,21 +44,25 @@ export class SettingsMenu {
           <input id="set-cam" type="range" min="0.5" max="1.6" step="0.1" value="${settings.cameraSensitivity}" />
         </div>
         <div class="setting-row">
-          <label for="set-vibrate">Vibration Feedback (Mobile)</label>
+          <label for="set-vibrate">Mobile Vibration Feedback</label>
           <input id="set-vibrate" type="checkbox" ${settings.vibration !== false ? 'checked' : ''} />
+        </div>
+        <div class="setting-row">
+          <label for="set-contrast">High-Contrast HUD (Accessibility)</label>
+          <input id="set-contrast" type="checkbox" ${settings.highContrastHUD ? 'checked' : ''} />
         </div>
 
         <div class="controls-grid">
           <div class="control-chip"><span>Move</span><kbd>WASD / Arrows</kbd></div>
           <div class="control-chip"><span>Sprint</span><kbd>Shift</kbd></div>
           <div class="control-chip"><span>Light / Talk</span><kbd>E</kbd></div>
-          <div class="control-chip"><span>Protect Flame</span><kbd>SPACE</kbd></div>
-          <div class="control-chip"><span>Village Map</span><kbd>M</kbd></div>
+          <div class="control-chip"><span>Shield Flame</span><kbd>SPACE</kbd></div>
+          <div class="control-chip"><span>Town Map</span><kbd>M</kbd></div>
           <div class="control-chip"><span>Pause</span><kbd>ESC</kbd></div>
         </div>
 
         <div style="margin-top:1.1rem; display:flex; justify-content:space-between; align-items:center; gap:0.75rem;">
-          <button class="btn btn-ghost" data-action="reset-save" style="border-color: rgba(255,105,97,0.45); color:#ffb3ad;">
+          <button class="btn btn-ghost" data-action="reset-save" type="button" style="border-color: rgba(255,105,97,0.45); color:#ffb3ad;">
             Reset Saved Progress
           </button>
           <span data-role="reset-msg" style="font-size:0.82rem; color: var(--gold-bright);"></span>
@@ -91,6 +95,11 @@ export class SettingsMenu {
 
     this.el.querySelector('#set-vibrate').addEventListener('change', (e) => {
       this.settings.vibration = e.target.checked;
+      this.onChange({ ...this.settings });
+    });
+
+    this.el.querySelector('#set-contrast').addEventListener('change', (e) => {
+      this.settings.highContrastHUD = e.target.checked;
       this.onChange({ ...this.settings });
     });
 

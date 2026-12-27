@@ -9,24 +9,24 @@ export function calculateFlameDelta({
   windIntensity,
   isProtecting,
   isSheltered,
-  nearLitLamp
+  nearLitLamp,
+  coldMultiplier = 1.0
 }) {
   let delta = 0;
 
   if (isSheltered) {
-    // Shelters shield from wind and slowly steady the flame
+    // Shelters shield from wind/cold and gently restore stability
     delta += FLAME_CONFIG.SHELTER_REGEN_RATE * dt;
   } else {
     let drainRate = 0;
     if (windIntensity >= 0.75) {
-      drainRate = FLAME_CONFIG.HEAVY_STORM_DRRAIN ?? FLAME_CONFIG.HEAVY_STORM_DRAIN;
+      drainRate = FLAME_CONFIG.HEAVY_STORM_DRAIN;
     } else if (windIntensity >= 0.4) {
       drainRate = FLAME_CONFIG.STRONG_WIND_DRAIN;
     } else if (windIntensity >= 0.15) {
       drainRate = FLAME_CONFIG.LIGHT_WIND_DRAIN;
     }
-    // Scale drain smoothly within bands
-    drainRate *= 0.65 + windIntensity * 0.65;
+    drainRate *= (0.65 + windIntensity * 0.65) * coldMultiplier;
 
     if (isProtecting) {
       drainRate *= FLAME_CONFIG.PROTECT_DRAIN_MULTIPLIER;
@@ -48,7 +48,7 @@ export class FlameController {
     this.wasCritical = false;
   }
 
-  update(dt, { windIntensity, isProtecting, isSheltered, nearLitLamp }) {
+  update(dt, { windIntensity, isProtecting, isSheltered, nearLitLamp, coldMultiplier = 1.0 }) {
     if (this.state.mode !== 'playing') return;
 
     this.state.isProtecting = isProtecting;
@@ -59,7 +59,8 @@ export class FlameController {
       windIntensity,
       isProtecting,
       isSheltered,
-      nearLitLamp
+      nearLitLamp,
+      coldMultiplier
     });
 
     this.state.flameStability = clamp(

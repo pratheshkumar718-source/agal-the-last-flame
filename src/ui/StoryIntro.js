@@ -3,19 +3,19 @@ import { GAME_TAGLINE, GAME_TITLE } from '../utils/Constants.js';
 const INTRO_BEATS = [
   {
     speaker: 'Storyteller',
-    text: 'On the eve of Karthigai Deepam, the ancient Tamil village prepared its clay Agal lamps, kolams, and courtyards.'
+    text: 'On the eve of the Festival of Lights, the coastal town of Emberfield lined its streets with clay oil lamps and chalk courtyard patterns.'
   },
   {
     speaker: 'Storyteller',
-    text: 'Suddenly, a fierce storm swept across the hills. Every lamp went out — plunging every home into darkness.'
+    text: 'Suddenly, a fierce storm swept across the land. Every lantern went out, plunging the quiet towns into darkness.'
   },
   {
-    speaker: 'Grandfather (Thatha)',
-    text: 'Arivan! My hands shielded this final sacred flame from the gale. Take this brass lantern.'
+    speaker: 'Elder Bran',
+    text: 'Hold fast! My hands shielded this final sacred flame from the gale. Take this brass lantern and restore our light.'
   },
   {
-    speaker: 'Grandfather (Thatha)',
-    text: '"A flame is never just a flame, Arivan. It carries hope. As long as one light remains, darkness has not won."'
+    speaker: 'Elder Bran',
+    text: '"A flame is never just a flame. It carries hope. As long as one light remains, darkness has not won."'
   }
 ];
 
@@ -31,13 +31,13 @@ export class StoryIntro {
     this.el = document.createElement('div');
     this.el.className = 'intro-overlay hidden';
     this.el.innerHTML = `
-      <button class="btn btn-ghost intro-skip" data-action="skip">Skip Intro</button>
+      <button class="btn btn-ghost intro-skip" data-action="skip" type="button">Skip Intro</button>
       <div class="panel-card dialogue-box fade-in" data-role="beat-box">
         <div class="dialogue-speaker" data-role="speaker"></div>
         <p class="dialogue-text" data-role="text"></p>
         <div class="dialogue-footer">
           <span data-role="progress"></span>
-          <button class="btn btn-primary" data-action="next">Continue</button>
+          <button class="btn btn-primary" data-action="next" type="button">Continue</button>
         </div>
       </div>
       <div class="intro-title-card hidden fade-in" data-role="title-card">
@@ -88,7 +88,7 @@ export class StoryIntro {
       this.titleShown = true;
       this.beatBox.classList.add('hidden');
       this.titleCard.classList.remove('hidden');
-      this._titleTimer = setTimeout(() => this.finish(), 2300);
+      this._titleTimer = setTimeout(() => this.finish(), 2000);
     }
   }
 

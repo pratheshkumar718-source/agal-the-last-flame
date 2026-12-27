@@ -2,15 +2,20 @@ import * as THREE from 'three';
 import { dist2D } from '../utils/Helpers.js';
 
 /**
- * Stylized low-poly NPCs (Grandfather, Potter, Elderly Woman, Village Child, Villagers)
- * with subtle idle breathing/sway and progressive emergence as the village lights return.
+ * Town-specific English-only NPCs with subtle idle motion and progressive emergence.
  */
 export class NPCManager {
   constructor(scene) {
     this.scene = scene;
     this.npcs = [];
     this._time = 0;
-    this._buildNPCs();
+  }
+
+  clear() {
+    for (const npc of this.npcs) {
+      this.scene.remove(npc.mesh);
+    }
+    this.npcs = [];
   }
 
   _createCharacterMesh({ skinColor = 0x8a5438, clothColor = 0xd8cdb8, shawlColor = 0x7c3b2b, scale = 1.0 }) {
@@ -43,98 +48,140 @@ export class NPCManager {
     return group;
   }
 
-  _buildNPCs() {
-    const defs = [
-      {
-        id: 'grandfather',
-        name: 'Grandfather (Thatha)',
-        x: -3.8,
-        z: 36.2,
-        levelId: 1,
-        unlockAtLamps: 0,
-        clothColor: 0xe6decb,
-        shawlColor: 0x5c3624,
-        scale: 0.98,
-        lines: [
-          'Walk carefully, Arivan. Hold SPACE whenever the storm gusts threaten your lantern.',
-          'Light the street lamps and the central courtyard lamp — every flame awakens another.'
-        ]
-      },
-      {
-        id: 'potter',
-        name: 'Velan the Potter',
-        x: 6.2,
-        z: 20.5,
-        levelId: 1,
-        unlockAtLamps: 0,
-        clothColor: 0xd9c2a3,
-        shawlColor: 0xa6502d,
-        scale: 1.0,
-        lines: [
-          'These clay Agal Vilakku lamps were shaped by our whole street for Karthigai Deepam.',
-          'When you light the central courtyard lamp, watch the stone pedestals to its left and right!'
-        ]
-      },
-      {
-        id: 'elderly_woman',
-        name: 'Paati (Village Elder)',
-        x: -9.5,
-        z: -19,
-        levelId: 2,
-        unlockAtLamps: 0,
-        clothColor: 0x993441,
-        shawlColor: 0xd8a84e,
-        scale: 0.94,
-        lines: [
-          'The storm barrier ahead obeys the ancient Wind-Stone order: Sun, then Breeze, then Leaf.',
-          'Light Gold (East), then Cyan (West), then Emerald (North). Rest under mandapam roofs!'
-        ]
-      },
-      {
-        id: 'child',
-        name: 'Kavin (Village Child)',
-        x: 7.2,
-        z: -62,
-        levelId: 3,
-        unlockAtLamps: 0,
-        clothColor: 0x3b6fa3,
-        shawlColor: 0xe6b445,
-        scale: 0.74,
-        lines: [
-          'I spotted three golden Brass Relics hidden along the old village edges!',
-          'Light the two outer amber lamps first — they awaken the deeper grove lamps in three stages.'
-        ]
-      },
-      {
-        id: 'villager_1',
-        name: 'Meenakshi',
-        x: -6.2,
-        z: 27,
-        levelId: 1,
-        unlockAtLamps: 5,
-        clothColor: 0x2e6f5c,
-        shawlColor: 0xe0aa46,
-        scale: 0.96,
-        lines: [
-          'Our street is glowing again! Thank you for carrying the flame, Arivan.'
-        ]
-      },
-      {
-        id: 'villager_2',
-        name: 'Senthil',
-        x: 7.2,
-        z: -28,
-        levelId: 2,
-        unlockAtLamps: 14,
-        clothColor: 0xede3cf,
-        shawlColor: 0x283b75,
-        scale: 1.0,
-        lines: [
-          'Look how the courtyard warms as the lamps join together!'
-        ]
-      }
-    ];
+  loadTownNPCs(townId) {
+    this.clear();
 
+    const byTown = {
+      emberfield: [
+        {
+          id: 'ef_elder',
+          name: 'Elder Bran',
+          x: -4.2,
+          z: 34.5,
+          unlockAtLamps: 0,
+          clothColor: 0xe6decb,
+          shawlColor: 0x5c3624,
+          scale: 0.98,
+          lines: [
+            'Guard that flame carefully! Hold SPACE or SHIELD whenever strong gusts sweep across the street.',
+            'Light the central courtyard lamp first — its golden ring awakens two hidden wing lamps nearby.'
+          ]
+        },
+        {
+          id: 'ef_potter',
+          name: 'Velan the Potter',
+          x: 6.4,
+          z: 18.5,
+          unlockAtLamps: 0,
+          clothColor: 0xd9c2a3,
+          shawlColor: 0xa6502d,
+          scale: 1.0,
+          lines: [
+            'Every clay lamp in Emberfield was shaped for our festival of light.',
+            'Beyond the courtyard, light Gold (East), then Cyan (West), then Emerald (North) to open the summit gate!'
+          ]
+        },
+        {
+          id: 'ef_mira',
+          name: 'Mira',
+          x: -6.2,
+          z: 24,
+          unlockAtLamps: 6,
+          clothColor: 0x2e6f5c,
+          shawlColor: 0xe0aa46,
+          scale: 0.96,
+          lines: [
+            'Warm light is returning to our homes! Check the outer corners for 3 hidden Golden Embers.'
+          ]
+        }
+      ],
+      frostvale: [
+        {
+          id: 'fv_mountaineer',
+          name: 'Soren the Mountaineer',
+          x: -4.2,
+          z: 33.8,
+          unlockAtLamps: 0,
+          clothColor: 0x455873,
+          shawlColor: 0xd9e4f2,
+          scale: 1.02,
+          lines: [
+            'Frostvale’s icy winds drain lanterns rapidly. Rest inside heated stone shelters whenever you run low!',
+            'Light both shoreline crystal lamps to thaw the frozen lake bridge.'
+          ]
+        },
+        {
+          id: 'fv_hearth',
+          name: 'Freya the Hearthkeeper',
+          x: 5.5,
+          z: -32,
+          unlockAtLamps: 0,
+          clothColor: 0x7a2e45,
+          shawlColor: 0xe8b954,
+          scale: 0.95,
+          lines: [
+            'To unlock the summit path, light the Alpine Stars in order: Ice Blue (West), Gold (East), then Emerald (North).'
+          ]
+        },
+        {
+          id: 'fv_lina',
+          name: 'Lina',
+          x: -6.5,
+          z: 21,
+          unlockAtLamps: 5,
+          clothColor: 0x3b6fa3,
+          shawlColor: 0xf0d699,
+          scale: 0.82,
+          lines: [
+            'Look! The warm lamps melted the frost along the road. Keep going to the Frostvale Spire!'
+          ]
+        }
+      ],
+      mistwood: [
+        {
+          id: 'mw_forester',
+          name: 'Rowan the Forester',
+          x: -4.2,
+          z: 33.8,
+          unlockAtLamps: 0,
+          clothColor: 0x2d5444,
+          shawlColor: 0x8f6b40,
+          scale: 1.0,
+          lines: [
+            'The forest mist hides everything beyond your lantern’s reach, yet every lamp you ignite pushes the fog back.',
+            'Light the Twin Grove Lanterns before the wooden bridge to reveal the hidden stream lamps.'
+          ]
+        },
+        {
+          id: 'mw_scout',
+          name: 'Pip the Scout',
+          x: 5.8,
+          z: -19,
+          unlockAtLamps: 0,
+          clothColor: 0x3b6fa3,
+          shawlColor: 0xe6b445,
+          scale: 0.78,
+          lines: [
+            'Beyond the bridge, light the two amber Spirit Lamps first — they reveal the glowing stepping stones and inner teal lamps!'
+          ]
+        },
+        {
+          id: 'mw_wayfinder',
+          name: 'Sylvi the Wayfinder',
+          x: -6.0,
+          z: 16,
+          unlockAtLamps: 6,
+          clothColor: 0x1d6b66,
+          shawlColor: 0x99f0ce,
+          scale: 0.96,
+          lines: [
+            'Three Forest Wisps drift near the cliff edges. Gather all three for a hidden coin reward!'
+          ]
+        }
+      ]
+    };
+
+    const defs = byTown[townId] || byTown.emberfield;
     for (const d of defs) {
       const mesh = this._createCharacterMesh(d);
       mesh.position.set(d.x, 0, d.z);
@@ -180,7 +227,6 @@ export class NPCManager {
         : Math.sin(this._time * 2.1 + npc.phase) * 0.025;
       npc.mesh.position.y = bob;
 
-      // Gently turn toward Arivan when nearby
       const d = dist2D(playerPos.x, playerPos.z, npc.x, npc.z);
       if (d < 6) {
         npc.mesh.rotation.y = Math.atan2(playerPos.x - npc.x, playerPos.z - npc.z);
