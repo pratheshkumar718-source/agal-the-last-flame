@@ -59,18 +59,18 @@ export class SceneManager {
     if (aspect < 1) {
       // Portrait mobile: pull back slightly so surrounding lamps/obstacles stay clear of bottom controls
       this.camera.fov = 52;
-      this.cameraOffset.set(0, 16.5, 15.2);
-      this.cameraLookAhead.set(0, 0.9, -0.7);
+      this.cameraOffset.set(0, 14.8, 15.6);
+      this.cameraLookAhead.set(0, 1.1, -2.2);
     } else if (h <= 500) {
       // Compact mobile landscape: keep Arivan well-framed between top HUD and thumb controls
       this.camera.fov = 46;
-      this.cameraOffset.set(0, 14.0, 13.0);
-      this.cameraLookAhead.set(0, 0.9, -0.8);
+      this.cameraOffset.set(0, 12.6, 13.5);
+      this.cameraLookAhead.set(0, 1.1, -2.4);
     } else {
-      // Desktop / tablet landscape
-      this.camera.fov = 44;
-      this.cameraOffset.set(0, 14.5, 13.5);
-      this.cameraLookAhead.set(0, 0.9, -1.2);
+      // Desktop / tablet landscape: slightly angled forward to reveal the Great Sacred Agal & Wind Monster ahead
+      this.camera.fov = 45;
+      this.cameraOffset.set(0, 11.8, 13.8);
+      this.cameraLookAhead.set(0, 1.35, -3.2);
     }
 
     this.camera.updateProjectionMatrix();

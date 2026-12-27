@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { ANIM_STATES } from '../utils/Constants.js';
 
 /**
- * Choreographs both the 4-Scene Opening Story Cinematic (Town of Light -> Wind Monster Appears ->
- * Monster Blasts & Extinguishes Lamps -> Arivan & Grandfather Last Surviving Agal) AND the
- * Climax / Victory sequence when lighting the Great Sacred Agal.
+ * Choreographs both:
+ *   1. The 4-Scene Opening Story Cinematic (Lit Town & Celebrating Villagers -> Grounded Wind Monster
+ *      Revealed Behind Great Sacred Agal -> Town-Wide Gale & Fleeing Villagers -> Grandfather Handover)
+ *   2. The 5-Phase Final Boss Encounter & Great Sacred Agal Destruction Sequence
+ *      (Final Threat -> Last Flame Convergence -> Giant Agal Ignition -> Golden Destruction -> Restored Town)
  */
 export class CinematicDirector {
   constructor({ sceneMgr, world, monster, player, arivan, npcs, lighting, wind, audio }) {
@@ -22,7 +24,7 @@ export class CinematicDirector {
     this.mode = 'opening'; // 'opening' | 'climax'
     this.elapsed = 0;
     this.openingDuration = 32.0;
-    this.climaxDuration = 7.5;
+    this.climaxDuration = 10.8;
     this._lastWallMs = 0;
 
     this._roar1Done = false;
@@ -32,15 +34,17 @@ export class CinematicDirector {
     this._handoverDone = false;
     this._roar2Done = false;
 
-    this._climaxStage = 0;
+    this._climaxPhase = 0;
     this._climaxStreamsFired = false;
+    this._climaxTier1Done = false;
+    this._climaxTier2Done = false;
+    this._climaxTier3Done = false;
     this._climaxDefeatFired = false;
 
     this.grandpa = null;
     this.grandpaLantern = null;
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
-    this._windBlastPos = new THREE.Vector3(0, 1.5, -24);
     this._onShotUpdate = null;
     this._onFinish = null;
   }
@@ -75,9 +79,13 @@ export class CinematicDirector {
     this._onShotUpdate = onShotUpdate;
     this._onFinish = onFinish;
 
-    // Scene 1 setup: Town full of golden light, celebrating villagers, Arivan & Grandfather
+    // Scene 1 setup: Warm festive village with glowing lamps and celebrating villagers
+    const dais = this.world.bossDaisAnchor;
+    this.monster.setAnchor(dais.x, dais.y, dais.z);
+    this.wind.setSourcePosition(new THREE.Vector3(dais.x, dais.y + 7.2, dais.z + 2.0));
+
     this.lighting.setProgress(1.0, true);
-    this.wind.setWeather('wind', 0.12);
+    this.wind.setWeather('wind', 0.10);
     for (const lamp of this.world.lamps) {
       if (!lamp.hiddenUntilReveal) lamp.ignite(true);
     }
@@ -90,15 +98,18 @@ export class CinematicDirector {
     this.arivan.setLanternVisible(false);
     this.arivan.animator?.setState(ANIM_STATES.IDLE, true);
 
+    // Villagers gather & celebrate in the illuminated streets
     this.npcs.updateVisibility(3, true);
+    this.npcs.setAllAnimMode('celebrate');
     this.grandpa = this.npcs.npcs.find((n) => n.id === 'ef_elder') || this.npcs.npcs[0];
     if (this.grandpa) {
       this.grandpa.visible = true;
       this.grandpa.mesh.visible = true;
-      this.grandpa.mesh.position.set(-1.8, 0, 34.6);
-      this.grandpa.mesh.rotation.y = Math.atan2(0.5 - -1.8, 34.0 - 34.6);
+      this.grandpa.animMode = 'hold_lantern';
+      this.grandpa.mesh.position.set(-1.6, 0, 34.6);
+      this.grandpa.mesh.rotation.y = Math.atan2(0.5 - -1.6, 34.0 - 34.6);
       this.grandpaLantern = this._buildGrandpaLantern();
-      this.grandpaLantern.group.position.set(0.24, 0.96, 0.24);
+      this.grandpaLantern.group.position.set(-0.24, 1.05, 0.28);
       this.grandpa.mesh.add(this.grandpaLantern.group);
     }
 
@@ -106,65 +117,69 @@ export class CinematicDirector {
   }
 
   _applyOpeningShot(t) {
-    // SCENE 1 (0 - 6.5s): A Town Full of Light (aerial sweep over glowing houses & lamps)
+    const dais = this.world.bossDaisAnchor;
+    const beacon = this.world.grandBeacon;
+
+    // SCENE 1 (0 - 6.5s): Lit town festival, lamps gleaming, villagers celebrating
     if (t < 6.5) {
       const p = t / 6.5;
-      this._camPos.set(-10 + p * 12, 16 - p * 4, -18 + p * 36);
-      this._camLook.set(0, 1.6, -2 + p * 22);
+      this._camPos.set(-9.5 + p * 11, 13.5 - p * 3.5, 38 - p * 32);
+      this._camLook.set(0, 1.6, 20 - p * 20);
       this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
       this._onShotUpdate?.({
         phase: 'scene1',
         speaker: '',
-        subtitle: 'On the festival night, every street in the town glowed with warm golden Agal lamps.',
+        subtitle: 'On festival night, villagers celebrated beneath thousands of glowing Agal lamps.',
         fadeOpacity: Math.max(0, 1 - t / 1.4),
         showTitle: false
       });
       return;
     }
 
-    // SCENE 2 (6.5 - 12.5s): The Wind Monster Appears from dark storm clouds
+    // SCENE 2 (6.5 - 12.5s): Towering Wind Monster stands behind the unlit Great Sacred Agal & opens its jaw
     if (t < 12.5) {
       const p = (t - 6.5) / 6.0;
-      this.lighting.setProgress(Math.max(0.1, 1.0 - p * 0.88), false);
-      this.wind.setBaseIntensity(0.2 + p * 0.72);
-      this.monster.setAnchor(0, 13.5 - p * 1.5, -18);
+      this.lighting.setProgress(Math.max(0.08, 1.0 - p * 0.9), false);
+      this.wind.setBaseIntensity(0.22 + p * 0.72);
+      this.monster.setAnchor(dais.x, dais.y, dais.z);
       if (!this.monster.root.visible) this.monster.show();
       this.monster.triggerGather();
-      if (!this._roar1Done && p > 0.35) {
+      if (!this._roar1Done && p > 0.32) {
         this._roar1Done = true;
         this.audio?.playMonsterRoar();
       }
 
-      this._camPos.set(6 - p * 4, 8.5 + p * 2.5, 16 - p * 4);
-      this._camLook.set(0, 12.5, -16);
+      // Frame the Great Sacred Agal in the foreground with the colossal Wind Monster towering right behind it
+      const bz = beacon ? beacon.z : -77;
+      this._camPos.set(6.5 - p * 4.5, (beacon?.y || 3.8) + 4.8 + p * 1.4, bz + 16.5 - p * 3.5);
+      this._camLook.set(0, dais.y + 5.2, dais.z + 1.5);
       this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
       this._onShotUpdate?.({
         phase: 'scene2',
         speaker: '',
-        subtitle: 'Suddenly, storm clouds swirled overhead as a monstrous tempest awakened.',
+        subtitle: 'At the far end of the town, behind the Great Sacred Agal, the Wind Monster awakened.',
         fadeOpacity: 0,
         showTitle: false
       });
       return;
     }
 
-    // SCENE 3 (12.5 - 20.5s): The Monster Extinguishes Every Lamp one street after another
+    // SCENE 3 (12.5 - 20.5s): Monster blasts gale straight across town; lamps go dark & villagers flee!
     if (t < 20.5) {
       const p = (t - 12.5) / 8.0;
       this.wind.setBaseIntensity(0.95);
-      this.monster.setAnchor(0, 12.5, -16);
+      this.wind.triggerGustPulse(0.65);
+      this.monster.setAnchor(dais.x, dais.y, dais.z);
       if (!this._blastStarted) {
         this._blastStarted = true;
         this.audio?.playMonsterRoar();
-        this.monster.triggerBlast(new THREE.Vector3(0, 1, 24), 7.5);
+        this.monster.triggerBlast(new THREE.Vector3(0, 1, 34), 7.8);
+        this.npcs.setAllAnimMode('flee', 'ef_elder');
       }
 
-      // Sweep visible wind blast wave south through the town streets while monster remains in sky
-      this._windBlastPos.set(0, 1.2, THREE.MathUtils.lerp(-22, 34, p));
       const streetLamps = this.world.lamps.filter((l) => !l.hiddenUntilReveal);
       const targetExtinguishCount = Math.floor(p * (streetLamps.length + 1));
       while (this._extinguishStep < targetExtinguishCount && this._extinguishStep < streetLamps.length) {
-        // Extinguish north-to-south along the blast path
         const sorted = [...streetLamps].sort((a, b) => a.z - b.z);
         sorted[this._extinguishStep]?.extinguish();
         this._extinguishStep++;
@@ -173,12 +188,20 @@ export class CinematicDirector {
       if (this.world.celebrationFlames && p > 0.25) {
         this.world.celebrationFlames.visible = false;
       }
-      const warmth = Math.max(0, 1 - p * 1.25);
-      this.world.houseBuilder.setTownWarmth(warmth, 0);
-      this.lighting.setProgress(Math.max(0, 0.12 - p * 0.12), false);
+      this.world.houseBuilder.setTownWarmth(Math.max(0, 1 - p * 1.25), 0);
+      this.lighting.setProgress(Math.max(0, 0.1 - p * 0.1), false);
 
-      // Villagers scurry indoors as darkness falls
-      if (p > 0.45) {
+      // Fleeing villagers scatter southward toward shelter as lamps go out
+      for (const npc of this.npcs.npcs) {
+        if (npc.id === 'ef_elder') continue;
+        if (p < 0.65) {
+          npc.mesh.position.z = Math.min(38, npc.originZ + p * 8.5);
+          npc.mesh.rotation.y = 0;
+        } else {
+          npc.animMode = 'shelter';
+        }
+      }
+      if (p > 0.72) {
         this.npcs.updateVisibility(0, false);
         if (this.grandpa) {
           this.grandpa.visible = true;
@@ -186,39 +209,48 @@ export class CinematicDirector {
         }
       }
 
-      // Keep both the Wind Monster in the upper sky AND the extinguishing street in frame
-      this._camPos.set(7.5, 9.2, THREE.MathUtils.lerp(4, 38, p));
-      this._camLook.set(0, 4.2, THREE.MathUtils.lerp(-14, 18, p));
+      // Sweep south down the main street while looking toward the monster/extinguishing lamps
+      this._camPos.set(8.2, 8.6, THREE.MathUtils.lerp(-58, 36, p));
+      this._camLook.set(0, 3.2, THREE.MathUtils.lerp(-78, 12, p));
       this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
       this._onShotUpdate?.({
         phase: 'scene3',
         speaker: '',
-        subtitle: 'A violent gale tore through the streets, snuffing out every lamp in the town!',
+        subtitle: 'Its roaring gale tore down every street, snuffing out the town’s lamps one by one!',
         fadeOpacity: 0,
         showTitle: false
       });
       return;
     }
 
-    // SCENE 4 (20.5 - 28.0s): Arivan & Grandfather shielding the last surviving Agal
+    // SCENE 4 (20.5 - 28.0s): Grandfather shields the last Agal, gazes north, passes it to Arivan
     if (t < 28.0) {
       const p = (t - 20.5) / 7.5;
       this.lighting.setProgress(0, false);
       this.wind.setBaseIntensity(0.45);
-      this.monster.setAnchor(0, 14, -18);
+      this.monster.setAnchor(dais.x, dais.y, dais.z);
       if (this.monster.state === 'blast') {
         this.monster.blastBeam.visible = false;
         this.monster.state = 'lurk';
       }
 
       if (this.grandpa) {
-        const gx = THREE.MathUtils.lerp(-1.8, -0.55, Math.min(1, p * 1.4));
+        const gx = THREE.MathUtils.lerp(-1.6, -0.55, Math.min(1, p * 1.4));
         const gz = THREE.MathUtils.lerp(34.6, 34.3, Math.min(1, p * 1.4));
         this.grandpa.mesh.position.set(gx, 0, gz);
-        this.grandpa.mesh.rotation.y = Math.atan2(0.5 - gx, 34.0 - gz);
+        if (p < 0.28) {
+          this.grandpa.animMode = 'protect_flame';
+          this.grandpa.mesh.rotation.y = Math.atan2(0.5 - gx, 34.0 - gz);
+        } else if (p < 0.45) {
+          this.grandpa.animMode = 'look_monster';
+          this.grandpa.mesh.rotation.y = Math.PI; // gaze north toward the Wind Monster
+        } else {
+          this.grandpa.animMode = this._handoverDone ? 'farewell' : 'hold_lantern';
+          this.grandpa.mesh.rotation.y = Math.atan2(0.5 - gx, 34.0 - gz);
+        }
       }
 
-      if (!this._handoverDone && p > 0.42) {
+      if (!this._handoverDone && p > 0.46) {
         this._handoverDone = true;
         if (this.grandpa && this.grandpaLantern) {
           this.grandpa.mesh.remove(this.grandpaLantern.group);
@@ -230,11 +262,13 @@ export class CinematicDirector {
 
       if (p < 0.5) {
         this._camPos.set(2.4, 2.25, 38.2);
-        this._camLook.set(0.0, 0.85, 34.2);
+        this._camLook.set(0.0, 0.95, 34.2);
       } else {
         this.arivan.animator?.setState(ANIM_STATES.IDLE, false);
-        this._camPos.set(2.5 - (p - 0.5) * 0.9, 2.05, 37.6);
-        this._camLook.set(0.4, 1.05, 34.0);
+        this.player.facingYaw = Math.PI; // Arivan gazes resolutely north down the dark street
+        this.arivan.group.rotation.y = Math.PI;
+        this._camPos.set(2.4 - (p - 0.5) * 1.0, 1.95, 37.4);
+        this._camLook.set(0.3, 1.15, 22.0);
       }
       this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
       if (!this._scene4CutDone) {
@@ -255,15 +289,15 @@ export class CinematicDirector {
       return;
     }
 
-    // CLOSING (28.0 - 32.0s): Distant Monster roar + Title Promise card
+    // CLOSING (28.0 - 32.0s): Distant Wind Monster roar + Promise Title Card
     const p = (t - 28.0) / 4.0;
     if (!this._roar2Done) {
       this._roar2Done = true;
       this.audio?.playMonsterRoar();
       this.monster.triggerGather();
     }
-    this._camPos.set(1.2 + p * 3.5, 3.2 + p * 7.5, 38 + p * 8);
-    this._camLook.set(0, 3.5, 12);
+    this._camPos.set(1.2 + p * 3.5, 3.2 + p * 6.5, 38 + p * 6);
+    this._camLook.set(0, 3.5, -18);
     this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
     this._onShotUpdate?.({
       phase: 'title',
@@ -275,81 +309,133 @@ export class CinematicDirector {
   }
 
   /**
-   * 7.5s Climax Sequence when Arivan lights the Great Sacred Agal:
-   * 1. Accumulated golden light streams from restored lamps into Arivan's lantern
-   * 2. Tiers of the Great Sacred Agal ignite progressively + Light Pillar + Shockwave
-   * 3. Monster blasts one last time, light overwhelms it, storm breaks, town shines!
+   * 5-Phase Final Boss Encounter & Great Sacred Agal Destruction Sequence:
+   *   Phase 1 (0.0 - 2.0s): The Final Threat (Monster behind Sacred Agal unleashes final blast; Arivan protects flame)
+   *   Phase 2 (2.0 - 4.0s): The Last Flame (Arivan raises lantern; restored town lamps stream golden light into it)
+   *   Phase 3 (4.0 - 5.6s): Lighting the Giant Agal (Transfer flame -> Central & tiered spouts ignite brilliantly)
+   *   Phase 4 (5.6 - 8.6s): The Monster's Destruction (Golden wave reverses wind; golden rings & 1,650 embers disintegrate boss)
+   *   Phase 5 (8.6 - 10.8s): The Town Returns to Light (Houses warm, lamps shine, villagers emerge cheering, storm gone)
    */
   startFinalClimax({ townDef, onShotUpdate, onFinish }) {
     this.active = true;
     this.mode = 'climax';
     this.elapsed = 0;
     this._lastWallMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    this._climaxStage = 0;
+    this._climaxPhase = 0;
     this._climaxStreamsFired = false;
+    this._climaxTier1Done = false;
+    this._climaxTier2Done = false;
+    this._climaxTier3Done = false;
     this._climaxDefeatFired = false;
+    this._townDef = townDef;
     this._onShotUpdate = onShotUpdate;
     this._onFinish = onFinish;
 
     const beacon = this.world.grandBeacon;
-    this.player.setPosition(0, beacon.z + 3.4, Math.PI);
-    this.arivan.animator?.setState(ANIM_STATES.LIGHT_LAMP, true);
+    const dais = this.world.bossDaisAnchor;
 
-    this.monster.setAnchor(0, beacon.y + 11.5, beacon.z - 8);
+    // Position Arivan at base of Great Sacred Agal facing the Giant Agal + Wind Monster directly behind it
+    this.player.setPosition(0, beacon.z + 3.8, Math.PI);
+    this.arivan.animator?.setState(ANIM_STATES.PROTECT, true);
+
+    this.monster.setAnchor(dais.x, dais.y, dais.z);
     this.monster.show();
-    this.monster.triggerBlast(new THREE.Vector3(beacon.x, beacon.y + 2, beacon.z), 3.4);
+    this.monster.triggerBlast(new THREE.Vector3(beacon.x, beacon.y + 1.4, beacon.z + 4), 2.2);
+    this.wind.triggerGustPulse(0.85);
     this.audio?.playMonsterRoar();
-
-    // Converge golden light streams from all restored lamps into Arivan's raised lantern
-    const heroPos = new THREE.Vector3(this.player.position.x, this.player.position.y + 1.4, this.player.position.z);
-    for (const lamp of this.world.lamps) {
-      if (!lamp.lit) continue;
-      this.world.spawnEnergyStream(
-        new THREE.Vector3(lamp.x, lamp.y + 0.9, lamp.z),
-        heroPos,
-        { duration: 1.25, color: 0xffe488, arcHeight: 2.8 }
-      );
-    }
 
     this._onShotUpdate?.({
       phase: 'climax1',
-      speaker: 'The Final Light',
-      subtitle: 'All the restored lamps pour their golden power into the Great Sacred Agal!',
+      speaker: 'Phase 1 • The Final Threat',
+      subtitle: 'The Wind Monster unleashes its final gale from behind the Great Sacred Agal!',
       fadeOpacity: 0,
       showTitle: false
     });
-    this._townDef = townDef;
   }
 
   _applyClimaxStep(t) {
     const beacon = this.world.grandBeacon;
+    const dais = this.world.bossDaisAnchor;
     if (!beacon) return;
 
-    if (t >= 1.2 && this._climaxStage < 1) {
-      this._climaxStage = 1;
+    // PHASE 2 (2.0 - 4.0s): Arivan raises lantern; golden energy from restored lamps converges into his flame
+    if (t >= 2.0 && !this._climaxStreamsFired) {
+      this._climaxStreamsFired = true;
+      this.arivan.animator?.setState(ANIM_STATES.VICTORY, true);
+      const heroLanternPos = new THREE.Vector3(
+        this.player.position.x,
+        this.player.position.y + 1.55,
+        this.player.position.z - 0.3
+      );
+      for (const lamp of this.world.lamps) {
+        if (!lamp.lit) continue;
+        this.world.spawnEnergyStream(
+          new THREE.Vector3(lamp.x, lamp.y + 0.9, lamp.z),
+          heroLanternPos,
+          { duration: 1.45, color: 0xffe488, arcHeight: 3.2 }
+        );
+      }
+      this._onShotUpdate?.({
+        phase: 'climax2',
+        speaker: 'Phase 2 • The Last Flame',
+        subtitle: 'Every restored Agal across the town pours its light into Arivan’s lantern!',
+        fadeOpacity: 0,
+        showTitle: false
+      });
+    }
+
+    // PHASE 3 (4.0 - 5.6s): Arivan lights the Giant Sacred Agal tier by tier
+    if (t >= 4.0 && !this._climaxTier1Done) {
+      this._climaxTier1Done = true;
+      this.player.setPosition(0, beacon.z + 3.2, Math.PI);
+      this.arivan.animator?.setState(ANIM_STATES.LIGHT_LAMP, true);
       this.world.igniteGrandBeacon(1);
       this.audio?.playLampIgnite();
-      this.arivan.animator?.setState(ANIM_STATES.VICTORY, true);
+      this._onShotUpdate?.({
+        phase: 'climax3',
+        speaker: 'Phase 3 • The Sacred Agal',
+        subtitle: 'Arivan transfers the united flame into the Great Sacred Agal!',
+        fadeOpacity: 0,
+        showTitle: false
+      });
     }
-    if (t >= 2.1 && this._climaxStage < 2) {
-      this._climaxStage = 2;
+    if (t >= 4.7 && !this._climaxTier2Done) {
+      this._climaxTier2Done = true;
       this.world.igniteGrandBeacon(2);
       this.audio?.playPuzzleSolved();
+      this.arivan.animator?.setState(ANIM_STATES.VICTORY, true);
     }
-    if (t >= 3.0 && this._climaxStage < 3) {
-      this._climaxStage = 3;
+    if (t >= 5.3 && !this._climaxTier3Done) {
+      this._climaxTier3Done = true;
       this.world.igniteGrandBeacon(3);
       this.audio?.playFinalBeacon();
+    }
+
+    // PHASE 4 (5.6 - 8.6s): Expanding Golden Light reverses the wind & completely disintegrates the Wind Monster!
+    if (t >= 5.6 && !this._climaxDefeatFired) {
+      this._climaxDefeatFired = true;
+      this.wind.triggerReverseScatter();
+      this.monster.setStrength(0);
+      this.monster.triggerDefeat();
+      this.audio?.playMonsterHit();
+      this.audio?.playMonsterRoar();
+      this._onShotUpdate?.({
+        phase: 'climax4',
+        speaker: 'Phase 4 • Darkness Shattered',
+        subtitle: 'Golden light overwhelms the storm and shatters the Wind Monster forever!',
+        fadeOpacity: 0,
+        showTitle: false
+      });
+    }
+
+    // PHASE 5 (8.6 - 10.8s): The Town Returns to Light — houses ignite, villagers emerge & celebrate!
+    if (t >= 8.6 && this._climaxPhase < 5) {
+      this._climaxPhase = 5;
       this.lighting.setProgress(1, true);
       this.wind.setBaseIntensity(0.06);
       this.world.houseBuilder.setTownWarmth(1.0, 4);
       this.npcs.updateVisibility(4, true);
-    }
-    if (t >= 3.6 && !this._climaxDefeatFired) {
-      this._climaxDefeatFired = true;
-      this.monster.setStrength(0);
-      this.monster.triggerDefeat();
-      this.audio?.playMonsterHit();
+      this.npcs.setAllAnimMode('celebrate');
       this._onShotUpdate?.({
         phase: 'climax_victory',
         speaker: '',
@@ -359,17 +445,48 @@ export class CinematicDirector {
       });
     }
 
-    // Orbit & pull back dramatically to reveal the whole illuminated town
-    if (t < 3.6) {
-      const p = t / 3.6;
-      this._camPos.set(6.5 - p * 4, beacon.y + 5.5 + p * 3.5, beacon.z + 11.5);
-      this._camLook.set(0, beacon.y + 3.2, beacon.z - 2);
+    // Smooth 5-phase cinematic camera choreography
+    if (t < 2.0) {
+      // Phase 1: Frame both Giant Sacred Agal + towering Monster behind it + Arivan holding against gale
+      const p = t / 2.0;
+      this._camPos.set(6.2 - p * 2.5, beacon.y + 4.8, beacon.z + 12.0);
+      this._camLook.set(0, dais.y + 4.4, dais.z + 2.0);
+    } else if (t < 4.0) {
+      // Phase 2: Close-up on Arivan raising his lantern as golden streams converge
+      const p = (t - 2.0) / 2.0;
+      this._camPos.set(2.4 - p * 0.8, beacon.y + 2.2, beacon.z + 7.2);
+      this._camLook.set(0, beacon.y + 1.5, beacon.z + 3.2);
+    } else if (t < 5.6) {
+      // Phase 3: Frame Great Sacred Agal igniting from central bowl down across lotus spouts
+      const p = (t - 4.0) / 1.6;
+      this._camPos.set(5.2 - p * 1.4, beacon.y + 4.5 + p * 1.8, beacon.z + 9.2);
+      this._camLook.set(0, beacon.y + 3.2, beacon.z);
+    } else if (t < 8.6) {
+      // Phase 4: Watch golden blast engulf & disintegrate the Wind Monster behind the Sacred Agal
+      const p = (t - 5.6) / 3.0;
+      this._camPos.set(7.5 * (1 - p * 0.4), dais.y + 6.0 + p * 2.2, beacon.z + 10.5 + p * 4.5);
+      this._camLook.set(0, dais.y + 4.2, dais.z);
     } else {
-      const p = (t - 3.6) / (this.climaxDuration - 3.6);
-      this._camPos.set(2.5 + p * 9, beacon.y + 9 + p * 11, beacon.z + 12 + p * 30);
-      this._camLook.set(0, 2.5, beacon.z + 24);
+      // Phase 5: Pull high & south to show the entire restored town & cheering villagers anchored by the Great Sacred Agal
+      const p = (t - 8.6) / (this.climaxDuration - 8.6);
+      this._camPos.set(4.0 + p * 8.0, beacon.y + 9.0 + p * 12.0, beacon.z + 16.0 + p * 36.0);
+      this._camLook.set(0, 2.0, beacon.z + 28.0);
     }
     this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
+  }
+
+  skipClimax() {
+    if (!this.active || this.mode !== 'climax') return;
+    this.world.igniteGrandBeacon(3);
+    this.lighting.setProgress(1, true);
+    this.wind.setBaseIntensity(0.06);
+    this.world.houseBuilder.setTownWarmth(1.0, 4);
+    this.npcs.updateVisibility(4, true);
+    this.npcs.setAllAnimMode('celebrate');
+    this.monster.setStrength(0);
+    this.monster.hide();
+    this.stop();
+    this._onFinish?.();
   }
 
   update(dt) {
@@ -398,11 +515,11 @@ export class CinematicDirector {
       this.wind.update(dt, this.player.position);
       this.world.update(dt, this.wind.vector, this.wind.intensity);
       this.monster.update(dt, this.player.position);
-      this.npcs.update(dt, this.player.position, this.elapsed >= 3.0);
-      this.arivan.updateVisuals(dt, 100, false, this.wind.vector, 0);
+      this.npcs.update(dt, this.player.position, this.elapsed >= 8.6);
+      this.arivan.updateVisuals(dt, 100, this.elapsed < 2.0, this.wind.vector, 0);
 
       if (this.elapsed >= this.climaxDuration) {
-        this.active = false;
+        this.stop();
         this._onFinish?.();
       }
     }
@@ -410,14 +527,12 @@ export class CinematicDirector {
 
   stop() {
     this.active = false;
+    this.arivan.setLanternVisible(true);
     if (this.grandpa && this.grandpaLantern) {
       this.grandpa.mesh.remove(this.grandpaLantern.group);
       this.grandpaLantern = null;
     }
-    if (this.grandpa) {
-      this.grandpa.mesh.position.set(this.grandpa.originX, 0, this.grandpa.originZ);
-    }
-    this.arivan.setLanternVisible(true);
-    this.arivan.animator?.setState(ANIM_STATES.IDLE, true);
+    this.npcs.setAllAnimMode('idle');
+    this.sceneMgr.clearCinematicCamera();
   }
 }

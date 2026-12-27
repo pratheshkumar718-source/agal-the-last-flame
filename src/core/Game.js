@@ -189,7 +189,13 @@ export class Game {
     });
 
     this.storyIntro = new StoryIntro(this.uiRoot, {
-      onComplete: () => this._finishOpeningCinematic()
+      onComplete: () => {
+        if (this.cinematic.active && this.cinematic.mode === 'climax') {
+          this.cinematic.skipClimax();
+        } else {
+          this._finishOpeningCinematic();
+        }
+      }
     });
 
     this.hud = new HUD(this.uiRoot, this.input, {
@@ -319,14 +325,15 @@ export class Game {
       const status = this.levels.evaluateProgress(false);
       this.npcs.updateVisibility(status.stage, false);
 
-      // Stream golden light upward from newly ignited lamp to weaken the Wind Monster
+      // Stream golden light upward from newly ignited lamp to weaken the grounded Wind Monster behind the Sacred Agal
       const lampPos = new THREE.Vector3(lamp.x, lamp.y + 0.95, lamp.z);
-      const monsterPos = this.monster.root.position.clone();
+      const dais = this.world.bossDaisAnchor;
+      const monsterPos = new THREE.Vector3(dais.x, dais.y + 5.2, dais.z);
       const targetStrength = status.monsterStrength;
       this.world.spawnEnergyStream(lampPos, monsterPos, {
-        duration: 0.95,
+        duration: 1.05,
         color: 0xffd566,
-        arcHeight: 2.2,
+        arcHeight: 3.4,
         onArrive: () => {
           if (this.state.mode === 'victory' || this.monster.state === 'defeated') return;
           this.monster.setStrength(Math.min(this.monster.strength, targetStrength));
@@ -341,9 +348,6 @@ export class Game {
           'THE FINAL LIGHT',
           'All the lamps have shared their light. Only the final Agal remains.'
         );
-        // Hover Wind Monster above the summit Great Sacred Agal for the final clash
-        const b = this.world.grandBeacon;
-        if (b) this.monster.setAnchor(0, b.y + 11.5, b.z - 8);
       }
 
       this.saveManager.saveProgress(this.state);
@@ -455,19 +459,16 @@ export class Game {
     const status = this.levels.evaluateProgress(true);
     this.npcs.updateVisibility(status.stage, false);
 
-    // Position Wind Monster hovering over the darkened town (hidden once town already restored)
+    // Anchor grounded Wind Monster directly behind the Great Sacred Agal on the summit dais
     this._finalMissionNotified = status.finalAgalReady;
-    this._monsterGustTimer = 11.0;
+    this._monsterGustTimer = 9.0;
+    const dais = this.world.bossDaisAnchor;
+    this.wind.setSourcePosition(new THREE.Vector3(dais.x, dais.y + 7.0, dais.z + 2.0));
     if (this.state.completedTowns.has(town.id)) {
       this.monster.hide();
       this.monster.setStrength(0);
     } else {
-      const b = this.world.grandBeacon;
-      if (status.finalAgalReady && b) {
-        this.monster.setAnchor(0, b.y + 11.5, b.z - 8);
-      } else {
-        this.monster.setAnchor(0, 14.5, -24);
-      }
+      this.monster.setAnchor(dais.x, dais.y, dais.z);
       this.monster.show();
       this.monster.setStrength(status.monsterStrength);
     }
@@ -506,7 +507,8 @@ export class Game {
   _setupMenuPreviewScene() {
     this.state.mode = 'menu';
     this.lighting.setProgress(0.22, false);
-    this.monster.setAnchor(0, 14.5, -24);
+    const dais = this.world.bossDaisAnchor;
+    this.monster.setAnchor(dais.x, dais.y, dais.z);
     this.monster.show();
     this.monster.setStrength(100);
     this.world.lamps[0]?.ignite(true);
@@ -805,18 +807,18 @@ export class Game {
     );
     this.wind.update(dt, this.player.position);
 
-    // Periodic Wind Monster directional gusts while monster remains alive
+    // Periodic Wind Monster directional gusts while monster remains alive (synchronized with town-wide wind)
     this._monsterGustTimer -= dt;
     if (this._monsterGustTimer <= 0 && this.monster.root.visible) {
-      this._monsterGustTimer = 10.0 + Math.random() * 6.0;
+      this._monsterGustTimer = 9.5 + Math.random() * 5.0;
       this.monster.triggerGather();
       setTimeout(() => {
         if (this.state.mode === 'playing' && this.monster.root.visible) {
-          this.monster.triggerBlast(this.player.position, 2.2);
+          this.monster.triggerBlast(this.player.position, 2.5);
           this.audio.playMonsterRoar();
-          this.wind.targetIntensity = Math.min(1.0, this.wind.baseIntensity + 0.35);
+          this.wind.triggerGustPulse(Math.max(0.18, 0.44 * (this.monster.strength / 100)));
         }
-      }, 1100);
+      }, 1050);
     }
 
     const sheltered = this.collision.isInsideShelter(this.player.position.x, this.player.position.z);

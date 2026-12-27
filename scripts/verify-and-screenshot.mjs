@@ -144,14 +144,47 @@ async function run() {
       dbg.economy.awardHiddenChallenge('emberfield');
       dbg.player.setPosition(0, -73.5, Math.PI);
     });
-    const preBeaconMonster = await page.evaluate(() => window.__AGAL_DEBUG__.levels.lastStatus.monsterStrength);
-    if (preBeaconMonster !== 15) throw new Error(`Expected monster at 15% before Final Agal, got ${preBeaconMonster}`);
+    const preBeaconCheck = await page.evaluate(() => {
+      const dbg = window.__AGAL_DEBUG__;
+      return {
+        monsterStrength: dbg.levels.lastStatus.monsterStrength,
+        monsterPos: dbg.monster.root.position.toArray(),
+        beaconPos: [dbg.world.grandBeacon.x, dbg.world.grandBeacon.y, dbg.world.grandBeacon.z],
+        daisAnchor: dbg.world.bossDaisAnchor,
+        windVector: [dbg.wind?.vector?.x ?? dbg.game.wind.vector.x, dbg.wind?.vector?.y ?? dbg.game.wind.vector.y]
+      };
+    });
+    if (preBeaconCheck.monsterStrength !== 15) {
+      throw new Error(`Expected monster at 15% before Final Agal, got ${preBeaconCheck.monsterStrength}`);
+    }
+    if (
+      preBeaconCheck.monsterPos[1] > 6.5 ||
+      preBeaconCheck.monsterPos[2] >= preBeaconCheck.beaconPos[2]
+    ) {
+      throw new Error(`Wind Monster not grounded behind Sacred Agal: ${JSON.stringify(preBeaconCheck)}`);
+    }
+    if (preBeaconCheck.windVector[1] < 0.7) {
+      throw new Error(`Expected southward town-wide wind from monster (+Z), got ${JSON.stringify(preBeaconCheck.windVector)}`);
+    }
+
     await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 5000 });
-    await page.keyboard.press('KeyE'); // Ignite Great Sacred Agal -> triggers 7.5s Climax & Monster Defeat!
-    await page.waitForFunction(() => Boolean(window.__AGAL_DEBUG__.world.grandBeacon?.lit), { timeout: 6000 });
-    await page.waitForTimeout(2200);
+    await page.keyboard.press('KeyE'); // Ignite Great Sacred Agal -> triggers 5-phase 10.8s Climax & Monster Destruction!
+
+    // Phase 1 screenshot: Giant Sacred Agal in foreground + Wind Monster standing right behind it
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '05b-final-boss-standoff.png') });
+
+    // Wait for Phase 4 (Sacred Agal lit & Wind Monster golden disintegration)
+    await page.waitForFunction(
+      () =>
+        Boolean(window.__AGAL_DEBUG__.world.grandBeacon?.lit) &&
+        window.__AGAL_DEBUG__.monster.state === 'defeated',
+      { timeout: 10000 }
+    );
+    await page.waitForTimeout(1000);
     await page.screenshot({ path: path.join(SHOTS_DIR, '06a-climax-sacred-agal.png') });
-    await page.waitForSelector('.stats-grid', { timeout: 12000 });
+
+    await page.waitForSelector('.stats-grid', { timeout: 14000 });
     await page.waitForTimeout(350);
     const finalStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
     const finalMonster = await page.evaluate(() => window.__AGAL_DEBUG__.monster.strength);

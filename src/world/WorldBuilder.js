@@ -22,6 +22,7 @@ export class WorldBuilder {
     this.relics = [];
     this.secretPaths = [];
     this.grandBeacon = null;
+    this.bossDaisAnchor = { x: 0, y: 4.1, z: -84 };
     this.celebrationFlames = null;
     this.animatedWater = [];
     this.stageProps = { 1: [], 2: [], 3: [] };
@@ -59,6 +60,7 @@ export class WorldBuilder {
     this.transferAnim = null;
     this.energyStreams = [];
     this.grandBeacon = null;
+    this.bossDaisAnchor = { x: 0, y: 4.1, z: -84 };
     this.celebrationFlames = null;
   }
 
@@ -335,6 +337,19 @@ export class WorldBuilder {
     summit.receiveShadow = true;
     this.root.add(summit);
 
+    // Raised Boss Stone Dais directly BEHIND the Great Sacred Agal for the grounded Wind Monster
+    const bossDais = new THREE.Mesh(new THREE.BoxGeometry(11.6, height + 0.56, 8.8), stepMat);
+    bossDais.position.set(0, (height + 0.56) / 2 - 0.14, z - 8.2);
+    bossDais.receiveShadow = true;
+    bossDais.castShadow = true;
+    this.root.add(bossDais);
+    this.bossDaisAnchor = { x: 0, y: height + 0.28, z: z - 8.0 };
+
+    // Subtle cool northern rim light illuminating the Great Sacred Agal & looming Wind Monster silhouette
+    const bossRim = new THREE.PointLight(0x52a8e8, 3.8, 30, 1.3);
+    bossRim.position.set(0, height + 7.5, z - 5.5);
+    this.root.add(bossRim);
+
     // Enormous Multi-Tiered Great Sacred Agal
     const beaconGroup = new THREE.Group();
     beaconGroup.position.set(0, height, z - 1);
@@ -430,9 +445,9 @@ export class WorldBuilder {
 
     // Golden light pillar shooting skyward during climax
     const lightPillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.9, 1.8, 42, 16, 1, true),
+      new THREE.CylinderGeometry(0.55, 1.05, 42, 16, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0xffe48c,
+        color: 0xffcc52,
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
@@ -545,11 +560,11 @@ export class WorldBuilder {
   // =========================================================================
   _buildEmberfield() {
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(130, 180),
+      new THREE.PlaneGeometry(130, 210),
       new THREE.MeshStandardMaterial({ color: 0x201d29, roughness: 0.96 })
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, 0, -24);
+    ground.position.set(0, 0, -34);
     ground.receiveShadow = true;
     this.root.add(ground);
 
@@ -608,10 +623,10 @@ export class WorldBuilder {
     this._addShelter(-7, -36, 4.6, 4.0, 'ef_shelter_3', 'emberfield');
 
     // Perimeter & Gate
-    this._addStoneWall(-31, -20, 1.2, 128);
-    this._addStoneWall(31, -20, 1.2, 128);
+    this._addStoneWall(-31, -26, 1.2, 144);
+    this._addStoneWall(31, -26, 1.2, 144);
     this._addStoneWall(0, 42, 62, 1.2);
-    this._addStoneWall(0, -85, 62, 1.2);
+    this._addStoneWall(0, -96, 62, 1.4, 2.2);
     this._addStoneWall(-17.5, -44, 26, 1.2);
     this._addStoneWall(17.5, -44, 26, 1.2);
     this._addGate('gate_ef_north', 0, -44, 9.5);
@@ -669,11 +684,11 @@ export class WorldBuilder {
   // =========================================================================
   _buildFrostvale() {
     const snowGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 190),
+      new THREE.PlaneGeometry(140, 220),
       new THREE.MeshStandardMaterial({ color: 0x8ea4c4, roughness: 0.88 })
     );
     snowGround.rotation.x = -Math.PI / 2;
-    snowGround.position.set(0, 0, -26);
+    snowGround.position.set(0, 0, -38);
     snowGround.receiveShadow = true;
     this.root.add(snowGround);
 
@@ -737,10 +752,10 @@ export class WorldBuilder {
     this._addShelter(8.0, -34, 4.8, 4.2, 'fv_shelter_2', 'frostvale');
 
     // Perimeter cliffs & Ice Gates
-    this._addStoneWall(-33, -24, 1.6, 134, 2.8, 0x3b4963);
-    this._addStoneWall(33, -24, 1.6, 134, 2.8, 0x3b4963);
+    this._addStoneWall(-33, -30, 1.6, 148, 2.8, 0x3b4963);
+    this._addStoneWall(33, -30, 1.6, 148, 2.8, 0x3b4963);
     this._addStoneWall(0, 42, 66, 1.4, 2.2, 0x3b4963);
-    this._addStoneWall(0, -89, 66, 1.4, 2.4, 0x3b4963);
+    this._addStoneWall(0, -100, 66, 1.4, 2.6, 0x3b4963);
 
     this._addGate('gate_fv_bridge', 0, -6, 7.6, 0x56a3d9, 0x7fd4ff);
     this._addStoneWall(-18, -49, 28, 1.4, 2.2, 0x3b4963);
@@ -794,11 +809,11 @@ export class WorldBuilder {
   // =========================================================================
   _buildMistwood() {
     const forestFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 195),
+      new THREE.PlaneGeometry(140, 225),
       new THREE.MeshStandardMaterial({ color: 0x132621, roughness: 0.96 })
     );
     forestFloor.rotation.x = -Math.PI / 2;
-    forestFloor.position.set(0, 0, -28);
+    forestFloor.position.set(0, 0, -40);
     forestFloor.receiveShadow = true;
     this.root.add(forestFloor);
 
@@ -881,10 +896,10 @@ export class WorldBuilder {
     this.secretPaths.push({ tag: 'mw_spirit_path', group: secretGroup });
 
     // Perimeter & Sanctuary Gate
-    this._addStoneWall(-33, -25, 1.4, 136, 2.4, 0x283b36);
-    this._addStoneWall(33, -25, 1.4, 136, 2.4, 0x283b36);
+    this._addStoneWall(-33, -32, 1.4, 152, 2.4, 0x283b36);
+    this._addStoneWall(33, -32, 1.4, 152, 2.4, 0x283b36);
     this._addStoneWall(0, 42, 66, 1.4, 2.0, 0x283b36);
-    this._addStoneWall(0, -91, 66, 1.4, 2.4, 0x283b36);
+    this._addStoneWall(0, -102, 66, 1.4, 2.6, 0x283b36);
     this._addStoneWall(-18, -50, 28, 1.4, 2.2, 0x283b36);
     this._addStoneWall(18, -50, 28, 1.4, 2.2, 0x283b36);
     this._addGate('gate_mw_sanctuary', 0, -50, 9.0, 0x1d544b, 0x4de0b8);
@@ -948,7 +963,7 @@ export class WorldBuilder {
     if (tierStage >= 3) {
       for (const f of this.grandBeacon.tier1Flames || []) f.visible = true;
       this.grandBeacon.lightPillar.visible = true;
-      this.grandBeacon.pillarAlpha = 0.65;
+      this.grandBeacon.pillarAlpha = 0.42;
       this.grandBeacon.waveRing.visible = true;
       this.grandBeacon.waveProgress = 0.01;
       if (this.celebrationFlames) this.celebrationFlames.visible = true;
