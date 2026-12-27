@@ -24,6 +24,7 @@ export class WorldBuilder {
     this.grandBeacon = null;
     this.bossDaisAnchor = { x: 0, y: 4.1, z: -84 };
     this.celebrationFlames = null;
+    this.nightStars = null;
     this.animatedWater = [];
     this.stageProps = { 1: [], 2: [], 3: [] };
     this.transferOrb = null;
@@ -62,6 +63,7 @@ export class WorldBuilder {
     this.grandBeacon = null;
     this.bossDaisAnchor = { x: 0, y: 4.1, z: -84 };
     this.celebrationFlames = null;
+    this.nightStars = null;
   }
 
   loadTown(townId) {
@@ -78,8 +80,40 @@ export class WorldBuilder {
     } else {
       this._buildEmberfield();
     }
+    this._createNightStars();
     this._createTransferOrb();
     this.applyRestorationStage(0);
+  }
+
+  _createNightStars() {
+    const count = 260;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 180;
+      positions[i * 3 + 1] = 28 + Math.random() * 44;
+      positions[i * 3 + 2] = -110 + Math.random() * 170;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xfff1c9,
+      size: 0.48,
+      transparent: true,
+      opacity: 0,
+      fog: false,
+      depthWrite: false
+    });
+    const stars = new THREE.Points(geo, mat);
+    stars.visible = false;
+    this.root.add(stars);
+    this.nightStars = stars;
+  }
+
+  setStarsVisibility(alpha) {
+    if (!this.nightStars) return;
+    const a = Math.max(0, Math.min(1, alpha));
+    this.nightStars.visible = a > 0.01;
+    this.nightStars.material.opacity = a * 0.88;
   }
 
   _createTransferOrb() {
@@ -509,7 +543,8 @@ export class WorldBuilder {
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const z = 36 - (i / count) * 114;
+      // Ordered North (-76, near Sacred Agal) -> South (+36) so count scaling sweeps outward cleanly
+      const z = -76 + (i / count) * 112;
       const x = side * (3.6 + (i % 6) * 1.4);
       const y = this.getGroundY(z) + 0.35;
       dummy.position.set(x, y, z);
@@ -588,7 +623,7 @@ export class WorldBuilder {
       [-12.5, -18, Math.PI / 2],
       [12.5, -26, -Math.PI / 2]
     ]) {
-      const h = this.houseBuilder.createHouse({ width: 6.2, depth: 5.0, rotationY: rot, theme: 'emberfield' });
+      const h = this.houseBuilder.createHouse({ width: 6.2, depth: 5.0, rotationY: rot, theme: 'emberfield', worldZ: hz });
       h.position.set(hx, 0, hz);
       this.root.add(h);
       this.collision.addBox(hx, hz, 6.2, 6.4);
@@ -732,7 +767,7 @@ export class WorldBuilder {
       [-14, -36, Math.PI / 2],
       [14, -38, -Math.PI / 2]
     ]) {
-      const h = this.houseBuilder.createHouse({ width: 6.0, depth: 4.8, rotationY: rot, theme: 'frostvale' });
+      const h = this.houseBuilder.createHouse({ width: 6.0, depth: 4.8, rotationY: rot, theme: 'frostvale', worldZ: hz });
       h.position.set(hx, 0, hz);
       this.root.add(h);
       this.collision.addBox(hx, hz, 6.2, 6.4);
@@ -859,7 +894,7 @@ export class WorldBuilder {
       [-14, -32, Math.PI / 2],
       [14, -32, -Math.PI / 2]
     ]) {
-      const h = this.houseBuilder.createHouse({ width: 5.8, depth: 4.8, rotationY: rot, theme: 'mistwood' });
+      const h = this.houseBuilder.createHouse({ width: 5.8, depth: 4.8, rotationY: rot, theme: 'mistwood', worldZ: hz });
       h.position.set(hx, 0, hz);
       this.root.add(h);
       this.collision.addBox(hx, hz, 6.0, 6.2);
@@ -966,10 +1001,44 @@ export class WorldBuilder {
       this.grandBeacon.pillarAlpha = 0.42;
       this.grandBeacon.waveRing.visible = true;
       this.grandBeacon.waveProgress = 0.01;
-      if (this.celebrationFlames) this.celebrationFlames.visible = true;
     }
     this.grandBeacon.light.intensity = 18;
     return !wasLit;
+  }
+
+  /**
+   * Triggers a wide expanding golden light wave sweeping across the entire town after boss defeat.
+   */
+  triggerTownLightWave() {
+    if (!this.grandBeacon) return;
+    this.grandBeacon.waveRing.visible = true;
+    this.grandBeacon.waveProgress = 0.01;
+    this.grandBeacon.waveScaleMax = 115;
+  }
+
+  /**
+   * Progressively illuminates lamps, festival flames, and house windows from north to south
+   * as `waveFrontZ` sweeps from the Great Sacred Agal (-77) down through the town (+40).
+   */
+  applyWavefrontIllumination(waveFrontZ) {
+    const startZ = this.grandBeacon ? this.grandBeacon.z : -77;
+    const spanProgress = Math.max(0, Math.min(1, (waveFrontZ - startZ) / 118));
+
+    if (this.celebrationFlames) {
+      this.celebrationFlames.visible = spanProgress > 0.02;
+      this.celebrationFlames.count = Math.floor(spanProgress * 140);
+    }
+
+    this.houseBuilder.setWavefrontWarmth(waveFrontZ, 2.05);
+
+    for (const lamp of this.lamps) {
+      if (lamp.z <= waveFrontZ) {
+        if (!lamp.lit) lamp.ignite(false);
+        lamp.flameMat.emissiveIntensity = 3.5;
+        lamp.groundPool.scale.setScalar(1.35);
+        lamp.groundPool.material.opacity = 0.44;
+      }
+    }
   }
 
   applyQuality(lampLightStep = 1) {
@@ -1030,13 +1099,15 @@ export class WorldBuilder {
           this.grandBeacon.pillarAlpha * (0.85 + Math.sin(this._time * 6) * 0.15);
       }
       if (this.grandBeacon.waveRing.visible && this.grandBeacon.waveProgress > 0) {
-        this.grandBeacon.waveProgress += dt * 0.45;
+        this.grandBeacon.waveProgress += dt * 0.34;
         const wp = this.grandBeacon.waveProgress;
-        this.grandBeacon.waveRing.scale.setScalar(1 + wp * 42);
-        this.grandBeacon.waveRing.material.opacity = Math.max(0, 0.72 * (1 - wp));
+        const maxScale = this.grandBeacon.waveScaleMax || 48;
+        this.grandBeacon.waveRing.scale.setScalar(1 + wp * maxScale);
+        this.grandBeacon.waveRing.material.opacity = Math.max(0, 0.78 * (1 - wp));
         if (wp >= 1) {
           this.grandBeacon.waveRing.visible = false;
           this.grandBeacon.waveProgress = 0;
+          this.grandBeacon.waveScaleMax = 48;
         }
       }
     }

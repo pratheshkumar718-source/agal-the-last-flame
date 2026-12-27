@@ -852,6 +852,16 @@
   z-index: 2;
 }
 
+.intro-title-card.victory-banner {
+  justify-content: flex-start;
+  padding-top: clamp(0.85rem, 2.8vh, 1.8rem);
+  background: linear-gradient(180deg, rgba(16, 13, 28, 0.56) 0%, rgba(16, 13, 28, 0.1) 28%, transparent 58%);
+}
+
+.intro-title-card.victory-banner h1 {
+  font-size: clamp(1.5rem, 3.8vw, 2.45rem);
+}
+
 .intro-title-card h1 {
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 6vw, 3.8rem);

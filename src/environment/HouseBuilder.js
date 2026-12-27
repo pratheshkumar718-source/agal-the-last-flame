@@ -22,13 +22,15 @@ export class HouseBuilder {
       roughness: 0.5
     });
     this.houseGlowMaterials = [];
+    this.houseGlowRecords = [];
   }
 
   clear() {
     this.houseGlowMaterials = [];
+    this.houseGlowRecords = [];
   }
 
-  createHouse({ width = 6, depth = 5, height = 3.2, rotationY = 0, porch = true, theme = 'emberfield' }) {
+  createHouse({ width = 6, depth = 5, height = 3.2, rotationY = 0, porch = true, theme = 'emberfield', worldZ = 0 }) {
     const group = new THREE.Group();
 
     const wallMat =
@@ -72,6 +74,7 @@ export class HouseBuilder {
 
     const winMat = this.windowOffMat.clone();
     this.houseGlowMaterials.push(winMat);
+    this.houseGlowRecords.push({ mat: winMat, z: worldZ });
 
     const winLeft = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.75, 0.12), winMat);
     winLeft.position.set(-width * 0.28, 2.05, depth / 2 + 0.04);
@@ -108,6 +111,20 @@ export class HouseBuilder {
       const activeFactor = restorationStage === 0 ? r * 0.4 : restorationStage === 1 && i % 2 === 1 ? 0.35 : 1.0;
       mat.emissiveIntensity = intensity * activeFactor;
       mat.color.setHex(intensity * activeFactor > 0.32 ? 0xffe2a0 : 0x1e2138);
+    }
+  }
+
+  /**
+   * Progressively illuminates house windows from north to south as the golden light wavefront passes.
+   */
+  setWavefrontWarmth(waveFrontZ, targetIntensity = 2.05) {
+    for (const rec of this.houseGlowRecords) {
+      if (rec.z <= waveFrontZ) {
+        const passedDist = Math.min(1, (waveFrontZ - rec.z) / 14);
+        const val = 0.35 + passedDist * (targetIntensity - 0.35);
+        rec.mat.emissiveIntensity = val;
+        rec.mat.color.setHex(0xffe5a8);
+      }
     }
   }
 }

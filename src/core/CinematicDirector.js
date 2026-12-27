@@ -24,7 +24,7 @@ export class CinematicDirector {
     this.mode = 'opening'; // 'opening' | 'climax'
     this.elapsed = 0;
     this.openingDuration = 32.0;
-    this.climaxDuration = 10.8;
+    this.climaxDuration = 18.6;
     this._lastWallMs = 0;
 
     this._roar1Done = false;
@@ -428,49 +428,95 @@ export class CinematicDirector {
       });
     }
 
-    // PHASE 5 (8.6 - 10.8s): The Town Returns to Light — houses ignite, villagers emerge & celebrate!
+    // Post-destruction illumination & celebration milestones (8.6s - 18.6s => 10s celebration)
     if (t >= 8.6 && this._climaxPhase < 5) {
       this._climaxPhase = 5;
-      this.lighting.setProgress(1, true);
-      this.wind.setBaseIntensity(0.06);
-      this.world.houseBuilder.setTownWarmth(1.0, 4);
-      this.npcs.updateVisibility(4, true);
-      this.npcs.setAllAnimMode('celebrate');
+      this.world.triggerTownLightWave();
+      this.wind.setBaseIntensity(0.01);
+      this.wind.reversed = false;
+      this.audio?.playLevelComplete();
       this._onShotUpdate?.({
-        phase: 'climax_victory',
+        phase: 'climax_wave',
         speaker: '',
-        subtitle: 'THE WIND HAS FALLEN. THE LIGHT HAS RETURNED.',
+        subtitle: '',
         fadeOpacity: 0,
         showTitle: false
       });
     }
 
-    // Smooth 5-phase cinematic camera choreography
+    // 8.6 - 11.6s (0-3s post-destruction): Golden light wave progressively illuminates lamps, houses & sky
+    if (t >= 8.6 && t < 11.6) {
+      const p = (t - 8.6) / 3.0;
+      const waveFrontZ = THREE.MathUtils.lerp(beacon.z, 42, p);
+      this.world.applyWavefrontIllumination(waveFrontZ);
+      this.world.setStarsVisibility(p);
+      this.lighting.setProgress(0.65 + p * 0.35, true);
+    }
+
+    // 11.6s+ (3s+ post-destruction): Town is fully illuminated; villagers emerge & celebrate along lit streets
+    if (t >= 11.6 && this._climaxPhase < 6) {
+      this._climaxPhase = 6;
+      this.monster.hide();
+      this.world.applyWavefrontIllumination(48);
+      this.world.setStarsVisibility(1.0);
+      this.lighting.setProgress(1, true);
+      this.wind.setBaseIntensity(0.01);
+      this.npcs.startTownCelebration(beacon.z);
+    }
+
+    // 15.6 - 18.6s (7-10s post-destruction): Final wide frame & celebration title overlay over bright town
+    if (t >= 15.6 && t < 17.1) {
+      this._onShotUpdate?.({
+        phase: 'climax_title_1',
+        showTitle: true,
+        victoryBanner: true,
+        titleHeading: 'THE LIGHT HAS RETURNED',
+        titleSub: '',
+        fadeOpacity: 0
+      });
+    } else if (t >= 17.1) {
+      this._onShotUpdate?.({
+        phase: 'climax_title_2',
+        showTitle: true,
+        victoryBanner: true,
+        titleHeading: 'AGAL – THE LAST FLAME',
+        titleSub: 'ONE FLAME. A THOUSAND LIGHTS. ONE PROMISE.',
+        fadeOpacity: 0
+      });
+    }
+
+    // Smooth camera choreography from Final Threat -> Giant Agal -> Boss Destruction -> Wide Illuminated Town
     if (t < 2.0) {
-      // Phase 1: Frame both Giant Sacred Agal + towering Monster behind it + Arivan holding against gale
       const p = t / 2.0;
       this._camPos.set(6.2 - p * 2.5, beacon.y + 4.8, beacon.z + 12.0);
       this._camLook.set(0, dais.y + 4.4, dais.z + 2.0);
     } else if (t < 4.0) {
-      // Phase 2: Close-up on Arivan raising his lantern as golden streams converge
       const p = (t - 2.0) / 2.0;
       this._camPos.set(2.4 - p * 0.8, beacon.y + 2.2, beacon.z + 7.2);
       this._camLook.set(0, beacon.y + 1.5, beacon.z + 3.2);
     } else if (t < 5.6) {
-      // Phase 3: Frame Great Sacred Agal igniting from central bowl down across lotus spouts
       const p = (t - 4.0) / 1.6;
       this._camPos.set(5.2 - p * 1.4, beacon.y + 4.5 + p * 1.8, beacon.z + 9.2);
       this._camLook.set(0, beacon.y + 3.2, beacon.z);
     } else if (t < 8.6) {
-      // Phase 4: Watch golden blast engulf & disintegrate the Wind Monster behind the Sacred Agal
       const p = (t - 5.6) / 3.0;
       this._camPos.set(7.5 * (1 - p * 0.4), dais.y + 6.0 + p * 2.2, beacon.z + 10.5 + p * 4.5);
       this._camLook.set(0, dais.y + 4.2, dais.z);
+    } else if (t < 11.6) {
+      // 0-3s post-destruction: pull away smoothly following the expanding wave of golden light across the street
+      const p = (t - 8.6) / 3.0;
+      this._camPos.set(THREE.MathUtils.lerp(4.2, 8.5, p), THREE.MathUtils.lerp(beacon.y + 6.5, 14.5, p), THREE.MathUtils.lerp(beacon.z + 12, -26, p));
+      this._camLook.set(0, THREE.MathUtils.lerp(beacon.y + 2.5, 2.2, p), THREE.MathUtils.lerp(beacon.z + 14, 10, p));
+    } else if (t < 15.6) {
+      // 3-7s post-destruction: aerial sweep ascending above the lit courtyard & Great Sacred Agal
+      const p = (t - 11.6) / 4.0;
+      this._camPos.set(THREE.MathUtils.lerp(8.5, 11.5, p), THREE.MathUtils.lerp(14.5, 17.5, p), THREE.MathUtils.lerp(-26, 22, p));
+      this._camLook.set(0, THREE.MathUtils.lerp(2.2, 4.4, p), THREE.MathUtils.lerp(10, -34, p));
     } else {
-      // Phase 5: Pull high & south to show the entire restored town & cheering villagers anchored by the Great Sacred Agal
-      const p = (t - 8.6) / (this.climaxDuration - 8.6);
-      this._camPos.set(4.0 + p * 8.0, beacon.y + 9.0 + p * 12.0, beacon.z + 16.0 + p * 36.0);
-      this._camLook.set(0, 2.0, beacon.z + 28.0);
+      // 7-10s post-destruction: hold serene wide aerial shot showcasing the lit Giant Agal, whole shining town, and celebrating villagers
+      const p = (t - 15.6) / (this.climaxDuration - 15.6);
+      this._camPos.set(11.5 - p * 4.5, 17.5 + p * 1.5, 22 + p * 7.0);
+      this._camLook.set(0, 4.4, -34 - p * 6.0);
     }
     this.sceneMgr.setCinematicCamera(this._camPos, this._camLook);
   }
@@ -478,11 +524,11 @@ export class CinematicDirector {
   skipClimax() {
     if (!this.active || this.mode !== 'climax') return;
     this.world.igniteGrandBeacon(3);
+    this.world.applyWavefrontIllumination(48);
+    this.world.setStarsVisibility(1.0);
     this.lighting.setProgress(1, true);
-    this.wind.setBaseIntensity(0.06);
-    this.world.houseBuilder.setTownWarmth(1.0, 4);
-    this.npcs.updateVisibility(4, true);
-    this.npcs.setAllAnimMode('celebrate');
+    this.wind.setBaseIntensity(0.01);
+    this.npcs.startTownCelebration(this.world.grandBeacon?.z ?? -77);
     this.monster.setStrength(0);
     this.monster.hide();
     this.stop();
@@ -513,9 +559,9 @@ export class CinematicDirector {
       this._applyClimaxStep(this.elapsed);
       this.sceneMgr.updateCamera(this.player.position, dt, 1.0);
       this.wind.update(dt, this.player.position);
-      this.world.update(dt, this.wind.vector, this.wind.intensity);
-      this.monster.update(dt, this.player.position);
-      this.npcs.update(dt, this.player.position, this.elapsed >= 8.6);
+      this.world.update(wallDt, this.wind.vector, this.wind.intensity);
+      this.monster.update(wallDt, this.player.position);
+      this.npcs.update(wallDt, this.player.position, this.elapsed >= 11.6);
       this.arivan.updateVisuals(dt, 100, this.elapsed < 2.0, this.wind.vector, 0);
 
       if (this.elapsed >= this.climaxDuration) {
@@ -532,7 +578,9 @@ export class CinematicDirector {
       this.grandpa.mesh.remove(this.grandpaLantern.group);
       this.grandpaLantern = null;
     }
-    this.npcs.setAllAnimMode('idle');
+    if (this.mode !== 'climax') {
+      this.npcs.setAllAnimMode('idle');
+    }
     this.sceneMgr.clearCinematicCamera();
   }
 }

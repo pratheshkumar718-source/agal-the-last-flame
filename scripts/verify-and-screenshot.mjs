@@ -184,7 +184,15 @@ async function run() {
     await page.waitForTimeout(1000);
     await page.screenshot({ path: path.join(SHOTS_DIR, '06a-climax-sacred-agal.png') });
 
-    await page.waitForSelector('.stats-grid', { timeout: 14000 });
+    // Wait for post-destruction illumination wave + wide aerial villager celebration ("THE LIGHT HAS RETURNED")
+    await page.waitForFunction(
+      () => document.querySelector('[data-role="title-heading"]')?.textContent?.includes('THE LIGHT HAS RETURNED'),
+      { timeout: 16000 }
+    );
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '06b-town-celebration-aerial.png') });
+
+    await page.waitForSelector('.stats-grid', { timeout: 10000 });
     await page.waitForTimeout(350);
     const finalStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
     const finalMonster = await page.evaluate(() => window.__AGAL_DEBUG__.monster.strength);

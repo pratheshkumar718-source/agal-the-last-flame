@@ -64,9 +64,9 @@ export class LightingSystem {
     this.progress = Math.max(0, Math.min(1, ratio));
     const p = celebratory ? 1.0 : this.progress;
 
-    this.hemiLight.intensity = 0.56 + p * 0.72;
-    this.hemiLight.color.copy(this.hemiSkyDark).lerp(this.hemiSkyWarm, p * 0.8);
-    this.moonLight.intensity = 0.82 + p * 0.62;
+    this.hemiLight.intensity = celebratory ? 1.52 : 0.56 + p * 0.72;
+    this.hemiLight.color.copy(this.hemiSkyDark).lerp(this.hemiSkyWarm, p * 0.85);
+    this.moonLight.intensity = celebratory ? 1.65 : 0.82 + p * 0.62;
     this.moonLight.color.copy(this.hemiSkyDark).lerp(new THREE.Color(0xffd9a2), 0.25 + p * 0.65);
 
     this._tmpColor.copy(this.skyDark).lerp(this.skyWarm, p * 0.88);

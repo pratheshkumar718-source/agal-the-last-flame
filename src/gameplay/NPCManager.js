@@ -581,8 +581,39 @@ export class NPCManager {
       const shouldShow = victory || restorationStage >= npc.unlockAtStage;
       npc.visible = shouldShow;
       npc.mesh.visible = shouldShow;
-      if (victory) npc.animMode = 'celebrate';
-      else if (npc.animMode === 'flee' || npc.animMode === 'shelter') npc.animMode = 'idle';
+      if (!victory && (npc.animMode === 'flee' || npc.animMode === 'shelter')) {
+        npc.animMode = 'idle';
+      }
+    }
+  }
+
+  /**
+   * Positions villagers along the restored streets and around lamps with varied
+   * celebration animations (cheering, clapping, admiring the Great Sacred Agal, and joyful running children).
+   */
+  startTownCelebration(beaconZ = -77) {
+    const celebModes = ['celebrate', 'cheer_clap', 'admire'];
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      npc.visible = true;
+      npc.mesh.visible = true;
+      if (npc.archetype === 'child') {
+        npc.animMode = 'run_joy';
+        npc.celebOriginX = i % 2 === 0 ? -1.8 : 1.8;
+        npc.celebOriginZ = 14 - i * 2.5;
+        npc.mesh.position.set(npc.celebOriginX, 0, npc.celebOriginZ);
+      } else {
+        const assigned = celebModes[i % celebModes.length];
+        npc.animMode = assigned;
+        // Gather warmly along the main illuminated avenue & courtyard looking north toward the Giant Agal
+        const side = i % 2 === 0 ? -1 : 1;
+        const laneZ = i < 2 ? -24 + i * 8 : -8 + (i - 2) * 8.5;
+        npc.mesh.position.set(side * (2.6 + (i % 3) * 1.4), 0, laneZ);
+        npc.mesh.rotation.y =
+          assigned === 'admire'
+            ? Math.atan2(0 - npc.mesh.position.x, beaconZ - npc.mesh.position.z)
+            : Math.atan2(0 - npc.mesh.position.x, 12 - npc.mesh.position.z);
+      }
     }
   }
 
@@ -610,6 +641,36 @@ export class NPCManager {
       rArmZ = -0.35;
       lLegX = Math.sin(p * 5.2) * 0.18;
       rLegX = -Math.sin(p * 5.2) * 0.18;
+    } else if (mode === 'cheer_clap') {
+      npc.mesh.position.y = Math.abs(Math.sin(p * 4.0)) * 0.04;
+      bodyX = -0.05;
+      headY = Math.sin(p * 2.5) * 0.18;
+      lArmX = -1.15;
+      rArmX = -1.15;
+      lArmZ = -0.28 + Math.abs(Math.sin(p * 9.5)) * 0.22;
+      rArmZ = 0.28 - Math.abs(Math.sin(p * 9.5)) * 0.22;
+    } else if (mode === 'admire') {
+      npc.mesh.position.y = Math.sin(p * 2.4) * 0.025;
+      headX = -0.26;
+      lArmX = -0.95 + Math.sin(p * 3.0) * 0.12;
+      rArmX = -1.85 + Math.cos(p * 3.0) * 0.15;
+      lArmZ = 0.15;
+      rArmZ = -0.22;
+    } else if (mode === 'run_joy') {
+      const ang = this._time * 1.45 + npc.phase;
+      const cx = (npc.celebOriginX ?? npc.originX) + Math.cos(ang) * 3.4;
+      const cz = (npc.celebOriginZ ?? npc.originZ) + Math.sin(ang) * 4.6;
+      npc.mesh.position.x = cx;
+      npc.mesh.position.z = cz;
+      npc.mesh.position.y = Math.abs(Math.cos(p * 11)) * 0.08;
+      npc.mesh.rotation.y = Math.atan2(-Math.sin(ang) * 3.4, Math.cos(ang) * 4.6);
+      bodyX = 0.16;
+      lLegX = Math.sin(p * 11) * 0.72;
+      rLegX = -Math.sin(p * 11) * 0.72;
+      lArmX = -Math.sin(p * 11) * 0.58 - 0.35;
+      rArmX = Math.sin(p * 11) * 0.58 - 0.35;
+      lArmZ = 0.24;
+      rArmZ = -0.24;
     } else if (mode === 'flee') {
       npc.mesh.position.y = Math.abs(Math.cos(p * 11)) * 0.07;
       bodyX = 0.24;
@@ -681,16 +742,19 @@ export class NPCManager {
       if (!npc.visible) continue;
 
       let isMoving = false;
-      if (npc.patrolRadius > 0 && !victory && !['flee', 'shelter', 'talk', 'hold_lantern', 'protect_flame', 'look_monster', 'farewell'].includes(npc.animMode)) {
+      const isSpecialAnim = ['flee', 'shelter', 'talk', 'hold_lantern', 'protect_flame', 'look_monster', 'farewell', 'celebrate', 'cheer_clap', 'admire', 'run_joy'].includes(npc.animMode);
+      if (npc.patrolRadius > 0 && !victory && !isSpecialAnim) {
         npc.mesh.position.x = npc.originX + Math.sin(this._time * 0.7 + npc.phase) * npc.patrolRadius;
         isMoving = true;
       }
 
-      if (victory) npc.animMode = 'celebrate';
+      if (victory && !['celebrate', 'cheer_clap', 'admire', 'run_joy'].includes(npc.animMode)) {
+        npc.animMode = npc.archetype === 'child' ? 'run_joy' : 'celebrate';
+      }
       this._animateRig(npc, this._time, isMoving);
 
       const d = dist2D(playerPos.x, playerPos.z, npc.mesh.position.x, npc.mesh.position.z);
-      if (d < 4.5 && !['celebrate', 'flee', 'shelter', 'look_monster'].includes(npc.animMode)) {
+      if (d < 4.5 && !isSpecialAnim) {
         npc.mesh.rotation.y = Math.atan2(playerPos.x - npc.mesh.position.x, playerPos.z - npc.mesh.position.z);
       }
     }
