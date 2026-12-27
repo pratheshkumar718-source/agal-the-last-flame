@@ -10,9 +10,10 @@ export const DEFAULT_SETTINGS = {
   masterVolume: 0.75,
   musicVolume: 0.55,
   sfxVolume: 0.85,
-  quality: 'high', // 'low' | 'medium' | 'high'
+  quality: null, // auto-detected on first launch ('low' | 'medium' | 'high')
   cameraSensitivity: 1.0,
-  muted: false
+  muted: false,
+  vibration: true
 };
 
 export const ANIM_STATES = {

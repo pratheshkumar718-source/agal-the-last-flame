@@ -118,12 +118,19 @@ export class AgalLamp {
     this.unlitRing.position.y = 0.04;
     this.group.add(this.unlitRing);
 
-    // Selective real-time PointLight (enabled for key lamps or medium/high quality)
+    // Selective real-time PointLight (toggled dynamically by quality preset)
     this.light = usePointLight ? new THREE.PointLight(0xffa73b, 0, 12, 1.6) : null;
+    this.lightAllowed = true;
     if (this.light) {
       this.light.position.set(0, 1.25, 0);
       this.group.add(this.light);
     }
+  }
+
+  setLightAllowed(allowed) {
+    this.lightAllowed = allowed;
+    if (!this.light) return;
+    this.light.intensity = allowed && this.lit ? 4.2 : 0;
   }
 
   reveal() {
@@ -139,7 +146,7 @@ export class AgalLamp {
     this.flameMesh.visible = true;
     this.unlitRing.visible = false;
     this.groundPool.material.opacity = 0.24;
-    if (this.light) this.light.intensity = 4.2;
+    if (this.light) this.light.intensity = this.lightAllowed ? 4.2 : 0;
     return true;
   }
 
@@ -161,7 +168,7 @@ export class AgalLamp {
       this.flameMesh.scale.set(0.95, Math.max(0.65, s), 0.95);
       this.groundPool.material.opacity = 0.21 + flicker * 0.04;
       if (this.light) {
-        this.light.intensity = 3.9 + flicker * 0.9;
+        this.light.intensity = this.lightAllowed ? 3.9 + flicker * 0.9 : 0;
       }
     } else {
       this.unlitRing.material.opacity = 0.18 + Math.sin(this.time * 2.5) * 0.1;

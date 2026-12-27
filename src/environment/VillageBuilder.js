@@ -720,6 +720,13 @@ export class VillageBuilder {
     }
   }
 
+  applyQuality(lampLightStep = 1) {
+    for (let i = 0; i < this.lamps.length; i++) {
+      const allowed = Number.isFinite(lampLightStep) ? i % lampLightStep === 0 : false;
+      this.lamps[i].setLightAllowed(allowed);
+    }
+  }
+
   igniteMahadeepam() {
     if (!this.mahadeepam || this.mahadeepam.lit) return false;
     this.mahadeepam.lit = true;

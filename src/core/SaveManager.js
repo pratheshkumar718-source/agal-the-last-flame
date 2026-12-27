@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../utils/Constants.js';
+import { detectRecommendedQuality } from '../utils/Helpers.js';
 
 export class SaveManager {
   constructor(storage = typeof window !== 'undefined' ? window.localStorage : null) {
@@ -51,16 +52,20 @@ export class SaveManager {
   }
 
   loadSettings() {
+    const autoQuality = detectRecommendedQuality();
     const data = this._safeRead(STORAGE_KEYS.SETTINGS);
-    if (!data || typeof data !== 'object') return { ...DEFAULT_SETTINGS };
+    if (!data || typeof data !== 'object') {
+      return { ...DEFAULT_SETTINGS, quality: autoQuality };
+    }
     return {
       masterVolume: typeof data.masterVolume === 'number' ? data.masterVolume : DEFAULT_SETTINGS.masterVolume,
       musicVolume: typeof data.musicVolume === 'number' ? data.musicVolume : DEFAULT_SETTINGS.musicVolume,
       sfxVolume: typeof data.sfxVolume === 'number' ? data.sfxVolume : DEFAULT_SETTINGS.sfxVolume,
-      quality: ['low', 'medium', 'high'].includes(data.quality) ? data.quality : DEFAULT_SETTINGS.quality,
+      quality: ['low', 'medium', 'high'].includes(data.quality) ? data.quality : autoQuality,
       cameraSensitivity:
         typeof data.cameraSensitivity === 'number' ? data.cameraSensitivity : DEFAULT_SETTINGS.cameraSensitivity,
       muted: Boolean(data.muted),
+      vibration: typeof data.vibration === 'boolean' ? data.vibration : DEFAULT_SETTINGS.vibration,
       bestTimeSeconds: typeof data.bestTimeSeconds === 'number' ? data.bestTimeSeconds : null
     };
   }

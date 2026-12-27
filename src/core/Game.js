@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ANIM_STATES, LEVEL_DEFS } from '../utils/Constants.js';
 import { EventBus } from '../utils/EventBus.js';
-import { dist2D } from '../utils/Helpers.js';
+import { dist2D, isTouchDevice, triggerHaptic } from '../utils/Helpers.js';
 import { GameState } from './GameState.js';
 import { SaveManager } from './SaveManager.js';
 import { AudioManager } from './AudioManager.js';
@@ -133,6 +133,7 @@ export class Game {
         this.perf.setQuality(next.quality);
         this.sceneMgr.applyQuality();
         this.lighting.applyQuality();
+        this.village.applyQuality(this.perf.getLampLightStep());
       },
       onResetProgress: () => {
         this.saveManager.clearProgress();
@@ -204,6 +205,7 @@ export class Game {
 
     this.eventBus.on('lamp:lit', (lamp) => {
       this.audio.playLampIgnite();
+      triggerHaptic(this.settings.vibration, 28);
       this.flame.boost();
       this.puzzles.onLampLit(lamp);
       this.levels.evaluateProgress(this.player.position.z);
@@ -214,8 +216,13 @@ export class Game {
 
     this.eventBus.on('puzzle:solved', ({ message }) => {
       this.audio.playPuzzleSolved();
+      triggerHaptic(this.settings.vibration, [35, 45, 65]);
       this.hud.showToast(message, 4200);
       this.saveManager.saveProgress(this.state);
+    });
+
+    this.eventBus.on('flame:critical', (critical) => {
+      if (critical) triggerHaptic(this.settings.vibration, [40, 60, 40]);
     });
 
     this.eventBus.on('level:completed', ({ message }) => {
@@ -240,6 +247,7 @@ export class Game {
 
   async init() {
     await this.arivan.load('./assets/models/arivan.glb');
+    this.village.applyQuality(this.perf.getLampLightStep());
     this.player.setPosition(0, 36, Math.PI);
     this._setupMenuPreviewScene();
 
@@ -250,7 +258,9 @@ export class Game {
         player: this.player,
         lamps: this.lampMgr,
         puzzles: this.puzzles,
-        village: this.village
+        village: this.village,
+        perf: this.perf,
+        settings: this.settings
       };
     }
 
@@ -366,7 +376,12 @@ export class Game {
     this.npcs.updateVisibility(this.state.litLampIds.size, false);
     this.sceneMgr.updateCamera(this.player.position, 1, 1, true);
     this.hud.show();
-    this.hud.showToast('Use WASD/Arrows to move, E to light lamps, SPACE to shield flame', 4200);
+    this.hud.showToast(
+      isTouchDevice()
+        ? 'Use Joystick to move, LIGHT to ignite lamps, hold SHIELD in wind'
+        : 'Use WASD/Arrows to move, E to light lamps, SPACE to shield flame',
+      4200
+    );
   }
 
   togglePause() {

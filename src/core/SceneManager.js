@@ -16,9 +16,14 @@ export class SceneManager {
     this.cameraTarget = new THREE.Vector3(0, 0, 36);
     this.cinematicOverride = null;
 
+    // Pre-allocated vectors to avoid per-frame GC allocations
+    this._desiredPos = new THREE.Vector3();
+    this._desiredLook = new THREE.Vector3();
+    this._orientationTimer = null;
+
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: this.perf.quality !== 'low',
       powerPreference: 'high-performance'
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,24 +32,50 @@ export class SceneManager {
     this.applyQuality();
 
     this._onResize = () => this.resize();
+    this._onOrientationChange = () => {
+      this.resize();
+      if (this._orientationTimer) clearTimeout(this._orientationTimer);
+      this._orientationTimer = setTimeout(() => this.resize(), 180);
+    };
+
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', this._onOrientationChange);
     this.resize();
   }
 
   applyQuality() {
     this.renderer.setPixelRatio(this.perf.getPixelRatio());
     this.renderer.shadowMap.enabled = this.perf.getShadowMapEnabled();
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type =
+      this.perf.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   }
 
   resize() {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
-    this.camera.aspect = w / h;
-    // Slightly widen FOV on narrow portrait viewports so top-down framing remains clear
-    this.camera.fov = w < 640 ? 54 : 44;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+
+    if (aspect < 1) {
+      // Portrait mobile: pull back slightly so surrounding lamps/obstacles stay clear of bottom controls
+      this.camera.fov = 52;
+      this.cameraOffset.set(0, 16.5, 15.2);
+      this.cameraLookAhead.set(0, 0.9, -0.7);
+    } else if (h <= 500) {
+      // Compact mobile landscape: keep Arivan well-framed between top HUD and thumb controls
+      this.camera.fov = 46;
+      this.cameraOffset.set(0, 14.0, 13.0);
+      this.cameraLookAhead.set(0, 0.9, -0.8);
+    } else {
+      // Desktop / tablet landscape
+      this.camera.fov = 44;
+      this.cameraOffset.set(0, 14.5, 13.5);
+      this.cameraLookAhead.set(0, 0.9, -1.2);
+    }
+
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(this.perf.getPixelRatio());
   }
 
   setCinematicCamera(pos, lookAt) {
@@ -64,20 +95,20 @@ export class SceneManager {
       return;
     }
 
-    const desiredPos = new THREE.Vector3(
+    this._desiredPos.set(
       targetPos.x + this.cameraOffset.x,
       targetPos.y + this.cameraOffset.y,
       targetPos.z + this.cameraOffset.z
     );
-    const desiredLook = new THREE.Vector3(
+    this._desiredLook.set(
       targetPos.x + this.cameraLookAhead.x,
       targetPos.y + this.cameraLookAhead.y,
       targetPos.z + this.cameraLookAhead.z
     );
 
     const smooth = immediate ? 1 : 1 - Math.exp(-7.5 * sensitivity * dt);
-    this.camera.position.lerp(desiredPos, smooth);
-    this.cameraTarget.lerp(desiredLook, smooth);
+    this.camera.position.lerp(this._desiredPos, smooth);
+    this.cameraTarget.lerp(this._desiredLook, smooth);
     this.camera.lookAt(this.cameraTarget);
   }
 
@@ -86,7 +117,9 @@ export class SceneManager {
   }
 
   dispose() {
+    if (this._orientationTimer) clearTimeout(this._orientationTimer);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('orientationchange', this._onOrientationChange);
     this.renderer.dispose();
   }
 }

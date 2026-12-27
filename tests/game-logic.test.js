@@ -5,6 +5,8 @@ import { SaveManager } from '../src/core/SaveManager.js';
 import { EventBus } from '../src/utils/EventBus.js';
 import { calculateFlameDelta, FlameController } from '../src/player/FlameController.js';
 import { CollisionSystem } from '../src/environment/CollisionSystem.js';
+import { InputManager } from '../src/core/InputManager.js';
+import { PerformanceManager } from '../src/core/PerformanceManager.js';
 import { FLAME_CONFIG } from '../src/utils/Constants.js';
 
 function createMemoryStorage() {
@@ -133,4 +135,41 @@ test('CollisionSystem blocks walls, respects bounds, and detects shelter zones',
 
   assert.equal(col.isInsideShelter(10, 10), true);
   assert.equal(col.isInsideShelter(0, 0), false);
+});
+
+test('InputManager supports mobile joystick vector, sprint, protect, and resetAll', () => {
+  const bus = new EventBus();
+  const input = new InputManager(bus);
+
+  input.setMobileVector(0.7, -0.7);
+  input.setMobileSprint(true);
+  input.setMobileProtect(true);
+
+  const mv = input.getMoveVector();
+  assert.ok(mv.x > 0.65 && mv.z < -0.65);
+  assert.equal(input.isSprinting(), true);
+  assert.equal(input.isProtecting(), true);
+
+  input.resetAll();
+  const after = input.getMoveVector();
+  assert.equal(after.x, 0);
+  assert.equal(after.z, 0);
+  assert.equal(input.isSprinting(), false);
+  assert.equal(input.isProtecting(), false);
+  input.dispose();
+});
+
+test('PerformanceManager scales shadows, particles, and lamp point lights by quality', () => {
+  const perf = new PerformanceManager('low');
+  assert.equal(perf.getShadowMapEnabled(), false);
+  assert.equal(perf.getParticleMultiplier(), 0.35);
+  assert.equal(perf.getLampLightStep(), Infinity);
+
+  perf.setQuality('medium');
+  assert.equal(perf.getShadowMapEnabled(), true);
+  assert.equal(perf.getLampLightStep(), 2);
+
+  perf.setQuality('high');
+  assert.equal(perf.getLampLightStep(), 1);
+  assert.equal(perf.getParticleMultiplier(), 1.0);
 });

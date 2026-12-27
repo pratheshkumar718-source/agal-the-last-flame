@@ -28,5 +28,30 @@ export function formatTime(seconds) {
 export function isTouchDevice() {
   if (typeof window === 'undefined') return false;
   const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return coarse || window.innerWidth <= 820;
+  const smallViewport = window.innerWidth <= 920 || (window.innerHeight <= 500 && window.innerWidth <= 960);
+  return coarse || smallViewport;
+}
+
+export function isPortraitMode() {
+  if (typeof window === 'undefined') return false;
+  return window.innerHeight > window.innerWidth;
+}
+
+export function detectRecommendedQuality() {
+  if (typeof navigator === 'undefined') return 'high';
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory || 4;
+  const touch = isTouchDevice();
+  if (cores <= 2 || mem <= 2) return 'low';
+  if (touch || cores <= 4 || mem <= 4) return 'medium';
+  return 'high';
+}
+
+export function triggerHaptic(enabled, pattern = 30) {
+  if (!enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // ignore unsupported vibration errors
+  }
 }

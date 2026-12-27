@@ -168,8 +168,9 @@ async function run() {
     await mPage.waitForTimeout(250);
     await mPage.click('[data-action="skip"]');
     await mPage.waitForSelector('.mobile-controls.visible', { timeout: 6000 });
-    await mPage.waitForTimeout(500);
-    await mPage.screenshot({ path: path.join(SHOTS_DIR, '07-mobile-viewport.png') });
+    await mPage.click('[data-action="dismiss-orient"]');
+    await mPage.waitForTimeout(400);
+    await mPage.screenshot({ path: path.join(SHOTS_DIR, '09-mobile-portrait-gameplay.png') });
     await mobileCtx.close();
 
     console.log('Movement startPos:', startPos, 'Lit lamps verified:', litAfter);

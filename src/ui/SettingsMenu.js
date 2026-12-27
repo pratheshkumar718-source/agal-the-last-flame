@@ -43,6 +43,10 @@ export class SettingsMenu {
           <label for="set-cam">Camera Responsiveness</label>
           <input id="set-cam" type="range" min="0.5" max="1.6" step="0.1" value="${settings.cameraSensitivity}" />
         </div>
+        <div class="setting-row">
+          <label for="set-vibrate">Vibration Feedback (Mobile)</label>
+          <input id="set-vibrate" type="checkbox" ${settings.vibration !== false ? 'checked' : ''} />
+        </div>
 
         <div class="controls-grid">
           <div class="control-chip"><span>Move</span><kbd>WASD / Arrows</kbd></div>
@@ -82,6 +86,11 @@ export class SettingsMenu {
 
     this.el.querySelector('#set-quality').addEventListener('change', (e) => {
       this.settings.quality = e.target.value;
+      this.onChange({ ...this.settings });
+    });
+
+    this.el.querySelector('#set-vibrate').addEventListener('change', (e) => {
+      this.settings.vibration = e.target.checked;
       this.onChange({ ...this.settings });
     });
 

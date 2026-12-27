@@ -4,6 +4,8 @@ export class InputManager {
     this.keys = new Set();
     this.mobileVector = { x: 0, z: 0 };
     this.mobileProtect = false;
+    this.mobileSprint = false;
+    this._lastInteractAt = 0;
 
     this._onKeyDown = (e) => {
       const code = e.code;
@@ -14,7 +16,7 @@ export class InputManager {
       this.keys.add(code);
 
       if (!wasDown) {
-        if (code === 'KeyE') this.eventBus.emit('input:interact');
+        if (code === 'KeyE') this.triggerInteract();
         if (code === 'KeyM') this.eventBus.emit('input:map');
         if (code === 'Escape') this.eventBus.emit('input:pause');
         if (code === 'Enter') this.eventBus.emit('input:advanceDialogue');
@@ -26,14 +28,31 @@ export class InputManager {
     };
 
     this._onBlur = () => {
-      this.keys.clear();
-      this.mobileVector = { x: 0, z: 0 };
-      this.mobileProtect = false;
+      this.resetAll();
     };
 
-    window.addEventListener('keydown', this._onKeyDown);
-    window.addEventListener('keyup', this._onKeyUp);
-    window.addEventListener('blur', this._onBlur);
+    this._onVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.resetAll();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this._onKeyDown);
+      window.addEventListener('keyup', this._onKeyUp);
+      window.addEventListener('blur', this._onBlur);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this._onVisibility);
+    }
+  }
+
+  resetAll() {
+    this.keys.clear();
+    this.mobileVector.x = 0;
+    this.mobileVector.z = 0;
+    this.mobileProtect = false;
+    this.mobileSprint = false;
   }
 
   getMoveVector() {
@@ -58,7 +77,7 @@ export class InputManager {
   }
 
   isSprinting() {
-    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.mobileSprint;
   }
 
   setMobileVector(x, z) {
@@ -67,16 +86,29 @@ export class InputManager {
   }
 
   setMobileProtect(active) {
-    this.mobileProtect = active;
+    this.mobileProtect = Boolean(active);
+  }
+
+  setMobileSprint(active) {
+    this.mobileSprint = Boolean(active);
   }
 
   triggerInteract() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // Guard against accidental double-tap / ghost click within 160ms
+    if (now - this._lastInteractAt < 160) return;
+    this._lastInteractAt = now;
     this.eventBus.emit('input:interact');
   }
 
   dispose() {
-    window.removeEventListener('keydown', this._onKeyDown);
-    window.removeEventListener('keyup', this._onKeyUp);
-    window.removeEventListener('blur', this._onBlur);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this._onKeyDown);
+      window.removeEventListener('keyup', this._onKeyUp);
+      window.removeEventListener('blur', this._onBlur);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._onVisibility);
+    }
   }
 }

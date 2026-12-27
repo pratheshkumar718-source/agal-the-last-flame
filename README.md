@@ -54,8 +54,8 @@ The game draws cultural inspiration from **Karthigai Deepam**, one of the oldest
 - Three progressive village levels plus the Sacred Hill Mahadeepam finale (30 interactive Agal lamps, 3 Brass Oil Relic collectibles, 3 interconnected lamp puzzles).
 - Progressive village restoration: houses glow from within, ambient sky warms from midnight indigo to golden dusk, NPCs emerge, and 180 festive lights ignite at victory.
 - Full procedural Web Audio synthesizer (ambient drone, pentatonic melody, wind howl, flame crackle, footsteps, lamp ignition, puzzle chime, and victory fanfare) with autoplay-safe user unlock.
-- Interactive Village Map (`M`), Pause Menu (`ESC`), Settings (Master/Music/SFX sliders, Mute, Low/Medium/High quality, Camera sensitivity), and `localStorage` save/continue persistence.
-- Responsive mobile touch controls (virtual joystick + Shield & Light buttons).
+- Interactive Village Map (`M`), Pause Menu (`ESC`), Settings (Master/Music/SFX sliders, Mute, Low/Medium/High quality, Camera sensitivity, Mobile Vibration toggle), and `localStorage` save/continue persistence.
+- Responsive mobile touch controls with multi-touch Pointer Events (virtual joystick + `LIGHT`, `SHIELD`, `RUN`, and `MAP` buttons), landscape orientation suggestion prompt, haptic feedback, and device-aware quality scaling.
 
 ---
 
@@ -157,10 +157,10 @@ To deploy on GitHub Pages:
 | Action | Desktop | Mobile |
 | --- | --- | --- |
 | Move | `W A S D` or Arrow Keys | Virtual Joystick |
-| Sprint | Hold `Shift` | — |
+| Sprint | Hold `Shift` | Hold `RUN` Button |
 | Light Lamp / Talk / Beacon | `E` | `LIGHT` Button |
 | Protect Flame | Hold `SPACE` | Hold `SHIELD` Button |
-| Village Map | `M` | `Map (M)` Button |
+| Village Map | `M` | `MAP` Button |
 | Pause / Back | `ESC` | `Pause` Button |
 
 ---

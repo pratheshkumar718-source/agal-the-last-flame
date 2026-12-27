@@ -37,6 +37,14 @@ export class LightingSystem {
 
   applyQuality() {
     this.moonLight.castShadow = this.perf.getShadowMapEnabled();
+    const s = this.perf.getShadowMapSize();
+    if (this.moonLight.shadow.mapSize.width !== s) {
+      this.moonLight.shadow.mapSize.set(s, s);
+      if (this.moonLight.shadow.map) {
+        this.moonLight.shadow.map.dispose();
+        this.moonLight.shadow.map = null;
+      }
+    }
   }
 
   setProgress(ratio, celebratory = false) {

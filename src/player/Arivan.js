@@ -26,6 +26,7 @@ export class Arivan {
     this.group.add(this.protectDome);
 
     this._flameTime = 0;
+    this._anchorPos = new THREE.Vector3();
     this._sparkData = this._createSparkPool();
     this.group.add(this._sparkData.points);
   }
@@ -248,8 +249,8 @@ export class Arivan {
     );
     this.protectDome.rotation.y += dt * 1.4;
 
-    // Update lantern sparks in Arivan local space
-    const anchorPos = new THREE.Vector3(0, 0.85, 0.25);
+    // Update lantern sparks in Arivan local space (reuse pre-allocated vector)
+    const anchorPos = this._anchorPos.set(0, 0.85, 0.25);
     if (this.lanternAnchor) {
       this.lanternAnchor.getWorldPosition(anchorPos);
       this.group.worldToLocal(anchorPos);
