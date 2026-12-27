@@ -1,0 +1,22 @@
+{
+  "name": "agal-the-last-flame",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AGAL – The Last Flame: A 3D top-down indie adventure inspired by Karthigai Deepam in Tamil Nadu, India.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/game-logic.test.js tests/puzzle-system.test.js",
+    "generate:arivan": "node scripts/generate-arivan-glb.mjs"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^6.0.7"
+  },
+  "license": "MIT"
+}
