@@ -8,7 +8,7 @@ A stylized multi-world 3D top-down adventure game built with **Three.js**, **Web
 
 ## 1. Project Overview
 
-**AGAL – The Last Flame** places you in the shoes of a Flame Keeper traversing darkened settlements with a single surviving lantern. Darkness and harsh weather are your challenges, light is your tool, and every lamp you ignite brings each town back to life.
+**AGAL – The Last Flame** is a 3D story-driven adventure where a supernatural **Wind Monster** sweeps across festival towns, extinguishing every lamp and plunging the streets into darkness. Carrying the last surviving lantern, your Flame Keeper must relight each town's oil lamps to gradually weaken the monster, unlock the **Great Sacred Agal** at the summit, and unleash the accumulated light of every restored lamp to defeat the tempest.
 
 ---
 

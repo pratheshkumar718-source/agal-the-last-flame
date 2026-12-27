@@ -214,14 +214,17 @@ test('TownRestorationManager triggers Stages 1-4 once each and persists across r
 
   const townDef = { id: 'emberfield', totalLamps: 12, totalPuzzles: 2 };
 
-  // Stage 0 (0/12)
+  // Stage 0 (0/12) -> Monster at 100%, final Agal locked
   let s = mgr.evaluate({ townDef, litLamps: 0, totalLamps: 12, hiddenLampsLit: 0, solvedPuzzles: 0, beaconLit: false });
   assert.equal(s.stage, 0);
+  assert.equal(s.monsterStrength, 100);
+  assert.equal(s.finalAgalReady, false);
   assert.equal(events.length, 0);
 
-  // Stage 1 (3/12 = 25%)
+  // Stage 1 (3/12 = 25%) -> Monster weakens smoothly
   s = mgr.evaluate({ townDef, litLamps: 3, totalLamps: 12, hiddenLampsLit: 0, solvedPuzzles: 0, beaconLit: false });
   assert.equal(s.stage, 1);
+  assert.ok(s.monsterStrength < 100 && s.monsterStrength > 50);
   assert.equal(events[0].notification, 'THE FIRST LIGHTS RETURN.');
 
   // Repeat Stage 1 check does NOT duplicate event
@@ -238,10 +241,16 @@ test('TownRestorationManager triggers Stages 1-4 once each and persists across r
   assert.equal(s.stage, 3);
   assert.equal(events[2].notification, 'THE LIGHT IS SPREADING.');
 
-  // Stage 4 (Beacon lit -> 100%)
+  // 100% lamps & puzzles -> Monster still at 15% until Final Sacred Agal is personally lit!
+  s = mgr.evaluate({ townDef, litLamps: 12, totalLamps: 12, hiddenLampsLit: 2, solvedPuzzles: 2, beaconLit: false });
+  assert.equal(s.monsterStrength, 15);
+  assert.equal(s.finalAgalReady, true);
+
+  // Stage 4 (Final Sacred Agal lit -> 100% restored, Monster Strength drops to 0%)
   s = mgr.evaluate({ townDef, litLamps: 12, totalLamps: 12, hiddenLampsLit: 2, solvedPuzzles: 2, beaconLit: true });
   assert.equal(s.stage, 4);
   assert.equal(s.percent, 100);
+  assert.equal(s.monsterStrength, 0);
   assert.equal(events[3].notification, 'THE TOWN SHINES AGAIN.');
   assert.equal(state.townProgress.emberfield.restorationStageReached, 4);
 });

@@ -50,11 +50,31 @@
   min-width: 145px;
 }
 
+.monster-meter-box {
+  min-width: 138px;
+}
+
+.hud-sub-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: 0.22rem;
+}
+
 .restoration-bar-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
   background: linear-gradient(90deg, #47b897, #ffd56b);
+  transition: width 0.35s ease;
+}
+
+.monster-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4bb9ff, #7c6bff);
   transition: width 0.35s ease;
 }
 
@@ -224,7 +244,7 @@
 
 .toast-banner {
   position: fixed;
-  top: 8.8rem;
+  top: 10.4rem;
   left: 50%;
   transform: translateX(-50%);
   max-width: min(520px, 88vw);
@@ -259,7 +279,7 @@
 
 .restoration-banner {
   position: fixed;
-  top: 5.4rem;
+  top: 5.8rem;
   left: 50%;
   transform: translateX(-50%);
   padding: 0.6rem 1.45rem;
@@ -574,11 +594,10 @@
     padding: 0.34rem 0.48rem;
     border-radius: 10px;
   }
-  .flame-meter-box {
-    min-width: 96px;
-  }
-  .restoration-meter-box {
-    min-width: 96px;
+  .flame-meter-box,
+  .restoration-meter-box,
+  .monster-meter-box {
+    min-width: 92px;
   }
   .hud-stat-value {
     font-size: 0.88rem;
@@ -623,11 +642,10 @@
     padding: 0.28rem 0.44rem;
     border-radius: 9px;
   }
-  .flame-meter-box {
-    min-width: 84px;
-  }
-  .restoration-meter-box {
-    min-width: 88px;
+  .flame-meter-box,
+  .restoration-meter-box,
+  .monster-meter-box {
+    min-width: 82px;
   }
   .flame-meter-head {
     font-size: 0.68rem;
@@ -681,9 +699,13 @@
     font-size: 0.6rem;
   }
   .toast-banner {
-    top: 3.4rem;
-    bottom: auto;
+    top: auto;
+    bottom: 6.2rem;
     font-size: 0.78rem;
     padding: 0.4rem 0.85rem;
+  }
+  .restoration-banner {
+    top: auto;
+    bottom: 8.8rem;
   }
 }

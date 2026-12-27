@@ -32,9 +32,9 @@ export const RESTORATION_STAGES = [
 ];
 
 /**
- * Reusable progression tracker for dynamic 4-stage world restoration.
- * Calculates restoration from mandatory town objectives (lamps + puzzles + final beacon),
- * ignoring optional collectibles so players are never blocked from finishing a town.
+ * Reusable progression tracker for dynamic 4-stage world restoration AND Wind Monster weakening.
+ * Monster strength scales from 100% down to 15% as lamps are restored, and drops to 0% ONLY when
+ * the player personally ignites the Great Sacred Agal.
  */
 export class TownRestorationManager {
   constructor(gameState, eventBus) {
@@ -48,12 +48,14 @@ export class TownRestorationManager {
 
     const lampRatio = Math.min(1, litLamps / reqLamps);
     const puzzleRatio = Math.min(1, solvedPuzzles / reqPuzzles);
-    // Lamps drive 75%, mandatory puzzles 15%, Grand Beacon final 10%
     const rawPercent = beaconLit
       ? 100
       : Math.min(95, Math.round((lampRatio * 0.75 + puzzleRatio * 0.20) * 100));
 
-    // Determine target stage from lamp ratio / beacon
+    // Wind Monster strength: 100% -> 15% across lamps, only reaches 0% upon final Sacred Agal ignition!
+    const monsterStrength = beaconLit ? 0 : Math.max(15, Math.round(100 - lampRatio * 85));
+    const finalAgalReady = litLamps >= reqLamps && solvedPuzzles >= reqPuzzles;
+
     let stageDef = RESTORATION_STAGES[0];
     if (beaconLit) {
       stageDef = RESTORATION_STAGES[4];
@@ -90,6 +92,8 @@ export class TownRestorationManager {
       stage: stageDef.stage,
       stageName: stageDef.name,
       percent: rawPercent,
+      monsterStrength,
+      finalAgalReady,
       beaconLit: Boolean(beaconLit)
     };
   }

@@ -34,6 +34,17 @@ export class HUD {
             <div class="flame-bar-track">
               <div class="restoration-bar-fill" data-role="restoration-fill"></div>
             </div>
+            <div class="hud-sub-label">Town Light Restoration</div>
+          </div>
+          <div class="hud-pill monster-meter-box">
+            <div class="flame-meter-head">
+              <span>Wind Monster</span>
+              <strong data-role="monster-pct">100%</strong>
+            </div>
+            <div class="flame-bar-track">
+              <div class="monster-bar-fill" data-role="monster-fill"></div>
+            </div>
+            <div class="hud-sub-label">Strength</div>
           </div>
           <div class="hud-pill hud-compact-stat hud-coin-stat">
             <div class="hud-stat-label">Light Coins</div>
@@ -142,6 +153,8 @@ export class HUD {
     this.restorationStageEl = this.el.querySelector('[data-role="restoration-stage"]');
     this.restorationPctEl = this.el.querySelector('[data-role="restoration-pct"]');
     this.restorationFillEl = this.el.querySelector('[data-role="restoration-fill"]');
+    this.monsterPctEl = this.el.querySelector('[data-role="monster-pct"]');
+    this.monsterFillEl = this.el.querySelector('[data-role="monster-fill"]');
     this.coinCount = this.el.querySelector('[data-role="coin-count"]');
     this.timerEl = this.el.querySelector('[data-role="timer"]');
     this.objTitle = this.el.querySelector('[data-role="obj-title"]');
@@ -342,6 +355,7 @@ export class HUD {
     totalLamps,
     restorationPercent = 0,
     restorationStageName = 'Darkness',
+    monsterStrength = 100,
     lightCoins,
     elapsedSeconds,
     objective,
@@ -360,6 +374,8 @@ export class HUD {
     this.restorationStageEl.textContent = restorationStageName;
     this.restorationPctEl.textContent = `${restorationPercent}%`;
     this.restorationFillEl.style.width = `${restorationPercent}%`;
+    this.monsterPctEl.textContent = `${Math.round(monsterStrength)}%`;
+    this.monsterFillEl.style.width = `${Math.round(monsterStrength)}%`;
     this.coinCount.textContent = String(lightCoins ?? 0);
     this.timerEl.textContent = formatTime(elapsedSeconds);
     this.objTitle.textContent = objective.title;

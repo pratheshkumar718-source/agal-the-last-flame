@@ -11,15 +11,15 @@ export class ObjectiveManager {
     const counts = this.lamps.getTotalCounts();
 
     if (town.id === 'emberfield') {
-      if (!this.state.solvedPuzzles.has('ef_net2')) {
+      if (!this.state.solvedPuzzles.has('ef_net2') || counts.lit < counts.total) {
         return {
           title: `${town.name} – ${town.subtitle}`,
-          detail: `Light lamps (${counts.lit}/${counts.total}) & solve courtyard + northern sequence`
+          detail: `Light all lamps (${counts.lit}/${counts.total}) & solve networks to weaken the Wind Monster`
         };
       }
       return {
-        title: `${town.name} – ${town.subtitle}`,
-        detail: `Ascend north and ignite the ${town.beaconName}`
+        title: 'THE FINAL LIGHT',
+        detail: `All lamps shared their light — ignite the ${town.beaconName}!`
       };
     }
 
@@ -30,28 +30,28 @@ export class ObjectiveManager {
           detail: `Thaw the frozen bridge crystals (${counts.lit}/${counts.total} lamps)`
         };
       }
-      if (!this.state.solvedPuzzles.has('fv_summit')) {
+      if (!this.state.solvedPuzzles.has('fv_summit') || counts.lit < counts.total) {
         return {
           title: `${town.name} – ${town.subtitle}`,
-          detail: `Light Alpine Stars in order (Blue → Gold → Emerald) (${counts.lit}/${counts.total})`
+          detail: `Light all lamps & Alpine Stars (${counts.lit}/${counts.total}) to weaken the Wind Monster`
         };
       }
       return {
-        title: `${town.name} – ${town.subtitle}`,
-        detail: `Climb the snowy ridge to kindle the ${town.beaconName}`
+        title: 'THE FINAL LIGHT',
+        detail: `Only the final Agal remains — kindle the ${town.beaconName}!`
       };
     }
 
     // Mistwood
-    if (!this.state.solvedPuzzles.has('mw_cascade')) {
+    if (!this.state.solvedPuzzles.has('mw_cascade') || counts.lit < counts.total) {
       return {
         title: `${town.name} – ${town.subtitle}`,
-        detail: `Part the forest fog & awaken Spirit Cascade (${counts.lit}/${counts.total} lamps)`
+        detail: `Light all lamps & Spirit Cascade (${counts.lit}/${counts.total}) to weaken the Wind Monster`
       };
     }
     return {
-      title: `${town.name} – ${town.subtitle}`,
-      detail: `Walk north to awaken the ${town.beaconName}`
+      title: 'THE FINAL LIGHT',
+      detail: `All lamps shared their light — awaken the ${town.beaconName}!`
     };
   }
 }

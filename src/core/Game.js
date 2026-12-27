@@ -18,6 +18,7 @@ import { FlameController } from '../player/FlameController.js';
 import { CollisionSystem } from '../environment/CollisionSystem.js';
 import { LightingSystem } from '../environment/LightingSystem.js';
 import { WindSystem } from '../environment/WindSystem.js';
+import { WindMonster } from '../environment/WindMonster.js';
 import { LampManager } from '../gameplay/LampManager.js';
 import { PuzzleManager } from '../gameplay/PuzzleManager.js';
 import { ObjectiveManager } from '../gameplay/ObjectiveManager.js';
@@ -59,6 +60,7 @@ export class Game {
     this.lighting = new LightingSystem(this.sceneMgr.scene, this.perf);
     this.wind = new WindSystem(this.sceneMgr.scene, this.perf);
     this.world = new WorldBuilder(this.sceneMgr.scene, this.collision);
+    this.monster = new WindMonster(this.sceneMgr.scene);
 
     this.arivan = new Arivan();
     this.sceneMgr.scene.add(this.arivan.group);
@@ -88,17 +90,21 @@ export class Game {
     this._victoryTimer = null;
     this._settingsReturnTarget = 'menu';
     this._introReturnMode = 'gameplay'; // 'gameplay' | 'menu'
+    this._finalMissionNotified = false;
+    this._monsterGustTimer = 11.0;
     this._fromVec = new THREE.Vector3();
     this._toVec = new THREE.Vector3();
 
     this.cinematic = new CinematicDirector({
       sceneMgr: this.sceneMgr,
       world: this.world,
+      monster: this.monster,
       player: this.player,
       arivan: this.arivan,
       npcs: this.npcs,
       lighting: this.lighting,
-      wind: this.wind
+      wind: this.wind,
+      audio: this.audio
     });
 
     this._initUI();
@@ -312,6 +318,34 @@ export class Game {
       this.puzzles.onLampLit(lamp);
       const status = this.levels.evaluateProgress(false);
       this.npcs.updateVisibility(status.stage, false);
+
+      // Stream golden light upward from newly ignited lamp to weaken the Wind Monster
+      const lampPos = new THREE.Vector3(lamp.x, lamp.y + 0.95, lamp.z);
+      const monsterPos = this.monster.root.position.clone();
+      const targetStrength = status.monsterStrength;
+      this.world.spawnEnergyStream(lampPos, monsterPos, {
+        duration: 0.95,
+        color: 0xffd566,
+        arcHeight: 2.2,
+        onArrive: () => {
+          if (this.state.mode === 'victory' || this.monster.state === 'defeated') return;
+          this.monster.setStrength(Math.min(this.monster.strength, targetStrength));
+          this.monster.triggerHit();
+          this.audio.playMonsterHit();
+        }
+      });
+
+      if (status.finalAgalReady && !this._finalMissionNotified) {
+        this._finalMissionNotified = true;
+        this.hud.showRestorationBanner(
+          'THE FINAL LIGHT',
+          'All the lamps have shared their light. Only the final Agal remains.'
+        );
+        // Hover Wind Monster above the summit Great Sacred Agal for the final clash
+        const b = this.world.grandBeacon;
+        if (b) this.monster.setAnchor(0, b.y + 11.5, b.z - 8);
+      }
+
       this.saveManager.saveProgress(this.state);
       this.refreshMenuSummary();
     });
@@ -371,6 +405,9 @@ export class Game {
         lamps: this.lampMgr,
         puzzles: this.puzzles,
         world: this.world,
+        monster: this.monster,
+        cinematic: this.cinematic,
+        levels: this.levels,
         economy: this.economy,
         perf: this.perf,
         settings: this.settings,
@@ -417,6 +454,23 @@ export class Game {
     this.player.setPosition(cp.x, cp.z, Math.PI);
     const status = this.levels.evaluateProgress(true);
     this.npcs.updateVisibility(status.stage, false);
+
+    // Position Wind Monster hovering over the darkened town (hidden once town already restored)
+    this._finalMissionNotified = status.finalAgalReady;
+    this._monsterGustTimer = 11.0;
+    if (this.state.completedTowns.has(town.id)) {
+      this.monster.hide();
+      this.monster.setStrength(0);
+    } else {
+      const b = this.world.grandBeacon;
+      if (status.finalAgalReady && b) {
+        this.monster.setAnchor(0, b.y + 11.5, b.z - 8);
+      } else {
+        this.monster.setAnchor(0, 14.5, -24);
+      }
+      this.monster.show();
+      this.monster.setStrength(status.monsterStrength);
+    }
   }
 
   playOpeningCinematic(returnMode = 'menu') {
@@ -427,12 +481,10 @@ export class Game {
     this.hud.hide();
     if (this.state.currentTownId !== 'emberfield' || this.world.currentTownId !== 'emberfield') {
       this._loadTownScene('emberfield', true);
-    } else {
-      for (const lamp of this.world.lamps) lamp.extinguish();
     }
     this.state.mode = 'intro';
     this.storyIntro.start();
-    this.cinematic.start({
+    this.cinematic.startOpening({
       onShotUpdate: (shot) => this.storyIntro.updateShot(shot),
       onFinish: () => this._finishOpeningCinematic()
     });
@@ -454,8 +506,11 @@ export class Game {
   _setupMenuPreviewScene() {
     this.state.mode = 'menu';
     this.lighting.setProgress(0.22, false);
-    this.world.lamps[0]?.ignite();
-    this.world.lamps[1]?.ignite();
+    this.monster.setAnchor(0, 14.5, -24);
+    this.monster.show();
+    this.monster.setStrength(100);
+    this.world.lamps[0]?.ignite(true);
+    this.world.lamps[1]?.ignite(true);
   }
 
   startTown(townId = 'emberfield', freshRun = false, showPrologue = false) {
@@ -485,6 +540,12 @@ export class Game {
     this.wind.setWeather(town.weatherType, town.windBaseIntensity);
     const status = this.levels.evaluateProgress(true);
     this.npcs.updateVisibility(status.stage, false);
+    if (!this.state.completedTowns.has(town.id)) {
+      this.monster.show();
+      this.monster.setStrength(status.monsterStrength);
+    } else {
+      this.monster.hide();
+    }
     this.sceneMgr.updateCamera(this.player.position, 1, 1, true);
     this.hud.show();
     this.hud.showToast(
@@ -580,6 +641,10 @@ export class Game {
       this.world.triggerFlameTransfer(this._fromVec, this._toVec);
       this.lampMgr.igniteLamp(lamp.id);
     } else if (target.type === 'beacon') {
+      if (!this.levels.lastStatus.finalAgalReady) {
+        this.hud.showToast('Light all town lamps and puzzles first to empower the Great Sacred Agal!', 3600);
+        return;
+      }
       this._triggerVictorySequence();
     } else if (target.type === 'npc') {
       this.player.locked = true;
@@ -594,15 +659,6 @@ export class Game {
     this.player.locked = true;
 
     const town = getTownDef(this.state.currentTownId);
-    this.world.igniteGrandBeacon();
-    const status = this.levels.evaluateProgress(false);
-    this.lighting.setProgress(1, true);
-    this.wind.setBaseIntensity(0.08);
-    this.npcs.updateVisibility(status.stage, true);
-    this.arivan.animator?.setState(ANIM_STATES.VICTORY, true);
-    this.audio.playFinalBeacon();
-    triggerHaptic(this.settings.vibration, [50, 60, 100]);
-
     this.state.completedTowns.add(town.id);
     this.economy.awardTownComplete(town.id);
 
@@ -611,40 +667,46 @@ export class Game {
     if (prog.bestTimeSeconds === null || runTime < prog.bestTimeSeconds) {
       prog.bestTimeSeconds = runTime;
     }
-    this.saveManager.saveProgress(this.state);
-
-    this.sceneMgr.setCinematicCamera(
-      new THREE.Vector3(10, 14, town.bounds.minZ + 2),
-      new THREE.Vector3(0, 3.5, town.bounds.minZ + 32)
-    );
 
     const totals = this.lampMgr.getTotalCounts();
     const nextTown = PLAYABLE_TOWNS.find((t) => t.order === town.order + 1);
     const achievements = [
       `${town.name} Restored`,
+      'Wind Monster Defeated',
       this.state.solvedPuzzles.size >= town.totalPuzzles ? 'All Networks Solved' : 'Beacon Ignited',
       this.state.collectedRelics.size >= this.world.relics.length ? `All ${town.relicName}s Found` : null
     ].filter(Boolean);
 
-    this._victoryTimer = setTimeout(() => {
-      this.hud.hide();
-      this.victoryScreen.show({
-        townName: town.name,
-        townSubtitle: town.subtitle,
-        coinsEarned: this.state.sessionCoinsEarned,
-        totalCoins: this.state.lightCoins,
-        litLamps: totals.lit,
-        totalLamps: totals.total,
-        puzzlesSolved: this.state.solvedPuzzles.size,
-        totalPuzzles: town.totalPuzzles,
-        restorationPercent: 100,
-        elapsedSeconds: this.state.elapsedSeconds,
-        collectibles: this.state.collectedRelics.size,
-        totalCollectibles: this.world.relics.length,
-        achievements,
-        nextTownName: nextTown ? nextTown.name : null
-      });
-    }, 2400);
+    // Run 7.5s Final Sacred Agal Climax + Monster Defeat Cinematic before Victory Summary
+    this.hud.hide();
+    this.storyIntro.start();
+    this.cinematic.startFinalClimax({
+      townDef: town,
+      onShotUpdate: (shot) => this.storyIntro.updateShot(shot),
+      onFinish: () => {
+        this.storyIntro.el.classList.add('hidden');
+        this.monster.setStrength(0);
+        this.monster.hide();
+        this.levels.evaluateProgress(false);
+        this.saveManager.saveProgress(this.state);
+        this.victoryScreen.show({
+          townName: town.name,
+          townSubtitle: town.subtitle,
+          coinsEarned: this.state.sessionCoinsEarned,
+          totalCoins: this.state.lightCoins,
+          litLamps: totals.lit,
+          totalLamps: totals.total,
+          puzzlesSolved: this.state.solvedPuzzles.size,
+          totalPuzzles: town.totalPuzzles,
+          restorationPercent: 100,
+          elapsedSeconds: this.state.elapsedSeconds,
+          collectibles: this.state.collectedRelics.size,
+          totalCollectibles: this.world.relics.length,
+          achievements,
+          nextTownName: nextTown ? nextTown.name : null
+        });
+      }
+    });
   }
 
   _findNearestInteractive() {
@@ -653,8 +715,11 @@ export class Game {
     const town = getTownDef(this.state.currentTownId);
 
     const beacon = this.world.grandBeacon;
-    if (beacon && !beacon.lit && dist2D(px, pz, beacon.x, beacon.z) <= 3.8) {
-      return { type: 'beacon', item: beacon, prompt: `Press E to Ignite ${town.beaconName}!` };
+    if (beacon && !beacon.lit && dist2D(px, pz, beacon.x, beacon.z) <= 4.3) {
+      if (this.levels.lastStatus.finalAgalReady) {
+        return { type: 'beacon', item: beacon, prompt: `Press E to Ignite ${town.beaconName}!` };
+      }
+      return { type: 'beacon', item: beacon, prompt: 'Light all town lamps & puzzles first!' };
     }
 
     const lamp = this.lampMgr.getNearestUnlitLamp(px, pz, 2.7);
@@ -702,6 +767,7 @@ export class Game {
       this.sceneMgr.updateCamera(this.player.position, dt, 1.0);
       this.wind.update(dt, this.player.position);
       this.world.update(dt, this.wind.vector, this.wind.intensity);
+      this.monster.update(dt, this.player.position);
       this.arivan.updateVisuals(dt, 100, false, this.wind.vector, 0);
       return;
     }
@@ -716,11 +782,16 @@ export class Game {
     }
 
     if (this.state.mode === 'victory') {
-      this.sceneMgr.updateCamera(this.player.position, dt, 1.0);
-      this.wind.update(dt, this.player.position);
-      this.world.update(dt, this.wind.vector, this.wind.intensity);
-      this.npcs.update(dt, this.player.position, true);
-      this.arivan.updateVisuals(dt, 100, false, this.wind.vector, 0);
+      if (this.cinematic.active) {
+        this.cinematic.update(dt);
+      } else {
+        this.sceneMgr.updateCamera(this.player.position, dt, 1.0);
+        this.wind.update(dt, this.player.position);
+        this.world.update(dt, this.wind.vector, this.wind.intensity);
+        this.monster.update(dt, this.player.position);
+        this.npcs.update(dt, this.player.position, true);
+        this.arivan.updateVisuals(dt, 100, false, this.wind.vector, 0);
+      }
       return;
     }
 
@@ -733,6 +804,20 @@ export class Game {
       (z) => this.world.getGroundY(z)
     );
     this.wind.update(dt, this.player.position);
+
+    // Periodic Wind Monster directional gusts while monster remains alive
+    this._monsterGustTimer -= dt;
+    if (this._monsterGustTimer <= 0 && this.monster.root.visible) {
+      this._monsterGustTimer = 10.0 + Math.random() * 6.0;
+      this.monster.triggerGather();
+      setTimeout(() => {
+        if (this.state.mode === 'playing' && this.monster.root.visible) {
+          this.monster.triggerBlast(this.player.position, 2.2);
+          this.audio.playMonsterRoar();
+          this.wind.targetIntensity = Math.min(1.0, this.wind.baseIntensity + 0.35);
+        }
+      }, 1100);
+    }
 
     const sheltered = this.collision.isInsideShelter(this.player.position.x, this.player.position.z);
     const nearLitLamp = this.lampMgr.isNearLitLamp(this.player.position.x, this.player.position.z, 3.2);
@@ -747,6 +832,7 @@ export class Game {
 
     this.audio.updateEnvironment(this.wind.intensity, this.state.flameStability, dt);
     this.world.update(dt, this.wind.vector, this.wind.intensity);
+    this.monster.update(dt, this.player.position);
     this.npcs.update(dt, this.player.position, false);
     this.arivan.updateVisuals(dt, this.state.flameStability, isProtecting, this.wind.vector, moveRatio);
 
@@ -763,6 +849,7 @@ export class Game {
       totalLamps: totals.total,
       restorationPercent: status.percent,
       restorationStageName: status.stageName,
+      monsterStrength: status.monsterStrength,
       lightCoins: this.state.lightCoins,
       elapsedSeconds: this.state.elapsedSeconds,
       objective: this.objectives.getCurrentObjective(),

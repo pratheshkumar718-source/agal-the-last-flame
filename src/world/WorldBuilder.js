@@ -27,6 +27,7 @@ export class WorldBuilder {
     this.stageProps = { 1: [], 2: [], 3: [] };
     this.transferOrb = null;
     this.transferAnim = null;
+    this.energyStreams = [];
     this.rampStartZ = -48;
     this.rampEndZ = -74;
     this.summitHeight = 3.8;
@@ -56,6 +57,7 @@ export class WorldBuilder {
     this.stageProps = { 1: [], 2: [], 3: [] };
     this.transferOrb = null;
     this.transferAnim = null;
+    this.energyStreams = [];
     this.grandBeacon = null;
     this.celebrationFlames = null;
   }
@@ -98,6 +100,25 @@ export class WorldBuilder {
     };
     this.transferOrb.position.copy(fromPos);
     this.transferOrb.visible = true;
+  }
+
+  spawnEnergyStream(fromPos, toPos, { duration = 0.85, color = 0xffd566, arcHeight = 2.0, onArrive = null } = {}) {
+    if (!this.root) return;
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 8, 8),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
+    );
+    mesh.position.copy(fromPos);
+    this.root.add(mesh);
+    this.energyStreams.push({
+      mesh,
+      from: fromPos.clone(),
+      to: toPos.clone(),
+      t: 0,
+      duration,
+      arcHeight,
+      onArrive
+    });
   }
 
   _registerStageProp(stage, obj) {
@@ -314,42 +335,153 @@ export class WorldBuilder {
     summit.receiveShadow = true;
     this.root.add(summit);
 
-    // Grand Beacon
+    // Enormous Multi-Tiered Great Sacred Agal
     const beaconGroup = new THREE.Group();
     beaconGroup.position.set(0, height, z - 1);
 
-    const baseTier = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.6, 0.8, 12), stepMat);
-    baseTier.position.y = 0.4;
-    beaconGroup.add(baseTier);
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xdca53d, metalness: 0.8, roughness: 0.26 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xf4c75c, metalness: 0.72, roughness: 0.3 });
 
-    const brassBowl = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 0.95, 1.0, 16),
-      new THREE.MeshStandardMaterial({ color: 0xd9a13b, metalness: 0.78, roughness: 0.28 })
+    // Stepped carved stone dais
+    const baseTier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.3, 0.75, 12), stepMat);
+    baseTier1.position.y = 0.38;
+    const baseTier2 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.55, 12), stepMat);
+    baseTier2.position.y = 1.02;
+    beaconGroup.add(baseTier1, baseTier2);
+
+    // Ornate central brass pillar
+    const pillarCore = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.4, 12), brassMat);
+    pillarCore.position.y = 2.35;
+    pillarCore.castShadow = true;
+    beaconGroup.add(pillarCore);
+
+    // Tier 1 wide lotus basin + 8 decorative side spouts
+    const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 1.3, 0.68, 16), brassMat);
+    bowl1.position.y = 1.75;
+    bowl1.castShadow = true;
+    const rim1 = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.08, 8, 24), trimMat);
+    rim1.rotation.x = Math.PI / 2;
+    rim1.position.y = 2.08;
+    beaconGroup.add(bowl1, rim1);
+
+    const tier1Flames = [];
+    const subFlameMat = new THREE.MeshStandardMaterial({
+      color: flameHex,
+      emissive: flameHex,
+      emissiveIntensity: 2.6,
+      roughness: 0.15
+    });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const spout = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 6), brassMat);
+      spout.rotation.order = 'YXZ';
+      spout.rotation.y = a;
+      spout.rotation.x = Math.PI / 2;
+      spout.position.set(Math.sin(a) * 2.25, 1.96, Math.cos(a) * 2.25);
+      beaconGroup.add(spout);
+
+      const sf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 7), subFlameMat);
+      sf.position.set(Math.sin(a) * 2.25, 2.28, Math.cos(a) * 2.25);
+      sf.visible = false;
+      beaconGroup.add(sf);
+      tier1Flames.push(sf);
+    }
+
+    // Tier 2 mid lotus bowl + 6 spout flames
+    const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 0.85, 0.56, 16), brassMat);
+    bowl2.position.y = 2.75;
+    bowl2.castShadow = true;
+    beaconGroup.add(bowl2);
+
+    const tier2Flames = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.44, 7), subFlameMat);
+      sf.position.set(Math.sin(a) * 1.4, 3.2, Math.cos(a) * 1.4);
+      sf.visible = false;
+      beaconGroup.add(sf);
+      tier2Flames.push(sf);
+    }
+
+    // Tier 3 central grand basin + central wick + main flame
+    const bowl3 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.55, 0.6, 16), brassMat);
+    bowl3.position.y = 3.55;
+    beaconGroup.add(bowl3);
+
+    const centralWick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.14, 0.35, 8),
+      new THREE.MeshStandardMaterial({ color: 0x241a14 })
     );
-    brassBowl.position.y = 1.2;
-    brassBowl.castShadow = true;
-    beaconGroup.add(brassBowl);
+    centralWick.position.y = 3.92;
+    beaconGroup.add(centralWick);
 
     const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.85, 2.4, 10),
+      new THREE.ConeGeometry(0.92, 2.8, 10),
       new THREE.MeshStandardMaterial({
-        color: flameHex,
+        color: 0xfff0b2,
         emissive: flameHex,
-        emissiveIntensity: 3.1,
-        roughness: 0.15
+        emissiveIntensity: 3.5,
+        roughness: 0.1
       })
     );
-    flame.position.y = 2.6;
+    flame.position.y = 5.15;
     flame.visible = false;
     beaconGroup.add(flame);
 
-    const beaconLight = new THREE.PointLight(flameHex, 0, 48, 1.2);
-    beaconLight.position.set(0, 3.6, 0);
+    // Golden light pillar shooting skyward during climax
+    const lightPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 1.8, 42, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe48c,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    lightPillar.position.y = 24;
+    lightPillar.visible = false;
+    beaconGroup.add(lightPillar);
+
+    // Expanding circular wave of golden light across the town
+    const waveRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.6, 3.2, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xffdf7a,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    waveRing.rotation.x = -Math.PI / 2;
+    waveRing.position.y = 0.25;
+    waveRing.visible = false;
+    beaconGroup.add(waveRing);
+
+    const beaconLight = new THREE.PointLight(flameHex, 0, 56, 1.15);
+    beaconLight.position.set(0, 5.4, 0);
     beaconGroup.add(beaconLight);
 
     this.root.add(beaconGroup);
-    this.collision.addCircle(0, z - 1, 2.1);
-    this.grandBeacon = { group: beaconGroup, flame, light: beaconLight, lit: false, x: 0, y: height, z: z - 1 };
+    this.collision.addCircle(0, z - 1, 2.8);
+    this.grandBeacon = {
+      group: beaconGroup,
+      flame,
+      tier1Flames,
+      tier2Flames,
+      lightPillar,
+      waveRing,
+      waveProgress: 0,
+      pillarAlpha: 0,
+      light: beaconLight,
+      lit: false,
+      x: 0,
+      y: height,
+      z: z - 1
+    };
   }
 
   _buildCelebrationFlames(color = 0xffc84d) {
@@ -805,15 +937,24 @@ export class WorldBuilder {
     }
   }
 
-  igniteGrandBeacon() {
-    if (!this.grandBeacon || this.grandBeacon.lit) return false;
+  igniteGrandBeacon(tierStage = 3) {
+    if (!this.grandBeacon) return false;
+    const wasLit = this.grandBeacon.lit;
     this.grandBeacon.lit = true;
     this.grandBeacon.flame.visible = true;
-    this.grandBeacon.light.intensity = 16;
-    if (this.celebrationFlames) {
-      this.celebrationFlames.visible = true;
+    if (tierStage >= 2) {
+      for (const f of this.grandBeacon.tier2Flames || []) f.visible = true;
     }
-    return true;
+    if (tierStage >= 3) {
+      for (const f of this.grandBeacon.tier1Flames || []) f.visible = true;
+      this.grandBeacon.lightPillar.visible = true;
+      this.grandBeacon.pillarAlpha = 0.65;
+      this.grandBeacon.waveRing.visible = true;
+      this.grandBeacon.waveProgress = 0.01;
+      if (this.celebrationFlames) this.celebrationFlames.visible = true;
+    }
+    this.grandBeacon.light.intensity = 18;
+    return !wasLit;
   }
 
   applyQuality(lampLightStep = 1) {
@@ -838,6 +979,22 @@ export class WorldBuilder {
       }
     }
 
+    // Update upward/converging golden energy streams
+    for (let i = this.energyStreams.length - 1; i >= 0; i--) {
+      const s = this.energyStreams[i];
+      s.t += dt;
+      const p = Math.min(1, s.t / s.duration);
+      s.mesh.position.lerpVectors(s.from, s.to, p);
+      s.mesh.position.y += Math.sin(p * Math.PI) * s.arcHeight;
+      if (p >= 1) {
+        this.root.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        this.energyStreams.splice(i, 1);
+        s.onArrive?.();
+      }
+    }
+
     for (const lamp of this.lamps) {
       lamp.update(dt, windIntensity);
     }
@@ -852,7 +1009,21 @@ export class WorldBuilder {
     if (this.grandBeacon?.lit) {
       const pulse = 1 + Math.sin(this._time * 7) * 0.12;
       this.grandBeacon.flame.scale.set(1, pulse, 1);
-      this.grandBeacon.light.intensity = 15 + Math.sin(this._time * 9) * 2.2;
+      this.grandBeacon.light.intensity = 17 + Math.sin(this._time * 9) * 2.5;
+      if (this.grandBeacon.lightPillar.visible) {
+        this.grandBeacon.lightPillar.material.opacity =
+          this.grandBeacon.pillarAlpha * (0.85 + Math.sin(this._time * 6) * 0.15);
+      }
+      if (this.grandBeacon.waveRing.visible && this.grandBeacon.waveProgress > 0) {
+        this.grandBeacon.waveProgress += dt * 0.45;
+        const wp = this.grandBeacon.waveProgress;
+        this.grandBeacon.waveRing.scale.setScalar(1 + wp * 42);
+        this.grandBeacon.waveRing.material.opacity = Math.max(0, 0.72 * (1 - wp));
+        if (wp >= 1) {
+          this.grandBeacon.waveRing.visible = false;
+          this.grandBeacon.waveProgress = 0;
+        }
+      }
     }
   }
 }

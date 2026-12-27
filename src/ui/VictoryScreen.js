@@ -8,11 +8,14 @@ export class VictoryScreen {
     this.el.innerHTML = `
       <div class="panel-card modal-box fade-in" style="text-align:center;">
         <div class="menu-kicker" data-role="kicker">Town Restored</div>
-        <h2 data-role="title" style="font-family:var(--font-display); color:var(--gold-bright); font-size:1.75rem; margin:0.2rem 0 0.5rem;">
+        <h2 data-role="title" style="font-family:var(--font-display); color:var(--gold-bright); font-size:1.75rem; margin:0.2rem 0 0.35rem;">
           Town Illuminated
         </h2>
+        <div style="font-size:0.86rem; font-weight:700; letter-spacing:0.12em; color:#8cecc7; margin-bottom:0.45rem;">
+          THE WIND HAS FALLEN. THE LIGHT HAS RETURNED.
+        </div>
         <p style="font-style:italic; color:#ffe6b3; line-height:1.5; margin:0 0 0.85rem;">
-          "I carried the last flame, yet it was the light of everyone that brought the town back to life."
+          "ONE FLAME. A THOUSAND LIGHTS. ONE PROMISE."
         </p>
 
         <div class="stats-grid">

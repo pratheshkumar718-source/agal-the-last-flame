@@ -12,7 +12,13 @@ export class LevelManager {
     this.economy = economy;
     this.eventBus = eventBus;
     this.restoration = new TownRestorationManager(gameState, eventBus);
-    this.lastStatus = { stage: 0, stageName: 'Darkness', percent: 0 };
+    this.lastStatus = {
+      stage: 0,
+      stageName: 'Darkness',
+      percent: 0,
+      monsterStrength: 100,
+      finalAgalReady: false
+    };
   }
 
   getCurrentTownDef() {
@@ -58,6 +64,9 @@ export class LevelManager {
     this.world.applyRestorationStage(status.stage);
     this.houses.setTownWarmth(ratio, status.stage);
     this.lighting.setProgress(status.percent / 100, this.state.mode === 'victory');
+    // Monster storm weakens gradually with lamps, yet stays active (min ~0.22) until Final Agal!
+    const stormScale = status.beaconLit ? 0.1 : Math.max(0.28, status.monsterStrength / 100);
+    this.wind.setBaseIntensity(town.windBaseIntensity * stormScale + (status.beaconLit ? 0 : 0.08));
     return status;
   }
 }

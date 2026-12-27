@@ -52,12 +52,19 @@ async function run() {
     await page.waitForTimeout(500);
     await assertNoTamilText(page, 'MainMenu');
 
-    // 1. Main Menu screenshot & Replay Intro Cinematic check
+    // 1. Main Menu screenshot & 4-Scene Opening Cinematic (Monster Appears -> Blasts Lamps -> Last Agal)
     await page.screenshot({ path: path.join(SHOTS_DIR, '01-main-menu.png') });
     await page.click('[data-action="replay-intro"]');
     await page.waitForSelector('.intro-overlay:not(.hidden)', { timeout: 5000 });
+    // Wait for Scene 2 / Scene 3 where Wind Monster appears & blasts town
     await page.waitForFunction(
-      () => document.querySelector('.intro-subtitle-bar [data-role="text"]')?.textContent?.includes('flame is never just a flame'),
+      () => Boolean(window.__AGAL_DEBUG__?.monster?.root?.visible && window.__AGAL_DEBUG__.cinematic?.elapsed >= 13.0),
+      { timeout: 24000 }
+    );
+    await page.screenshot({ path: path.join(SHOTS_DIR, '00-cinematic-monster-attack.png') });
+    // Wait for Scene 4 Grandfather & Arivan dialogue
+    await page.waitForFunction(
+      () => document.querySelector('.intro-subtitle-bar [data-role="text"]')?.textContent?.includes('last light remaining'),
       { timeout: 20000 }
     );
     await page.screenshot({ path: path.join(SHOTS_DIR, '00-cinematic-opening.png') });
@@ -110,7 +117,19 @@ async function run() {
       throw new Error('Repeated interaction duplicated Light Coins!');
     }
 
-    // Light lamps & solve Emberfield -> verify restoration Stage 1-3 banners & ignite Grand Beacon -> Stage 4
+    // Verify Final Sacred Agal CANNOT be activated early before all lamps/puzzles are done
+    await page.evaluate(() => window.__AGAL_DEBUG__.player.setPosition(0, -73.5, Math.PI));
+    await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 4000 });
+    const earlyPrompt = await page.textContent('[data-role="prompt"]');
+    if (!earlyPrompt?.includes('Light all town lamps')) {
+      throw new Error(`Expected early beacon lock prompt, got "${earlyPrompt}"`);
+    }
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(200);
+    const earlyMode = await page.evaluate(() => window.__AGAL_DEBUG__.state.mode);
+    if (earlyMode !== 'playing') throw new Error('Final Agal activated prematurely before objectives completed!');
+
+    // Light all lamps & solve Emberfield -> Monster weakens to 15% (not 0% until Final Agal!)
     await page.evaluate(() => {
       const dbg = window.__AGAL_DEBUG__;
       for (const l of dbg.lamps.lamps) {
@@ -125,14 +144,20 @@ async function run() {
       dbg.economy.awardHiddenChallenge('emberfield');
       dbg.player.setPosition(0, -73.5, Math.PI);
     });
-    const restStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
-    if (restStage < 3) throw new Error(`Expected restoration stage >= 3 before beacon, got ${restStage}`);
+    const preBeaconMonster = await page.evaluate(() => window.__AGAL_DEBUG__.levels.lastStatus.monsterStrength);
+    if (preBeaconMonster !== 15) throw new Error(`Expected monster at 15% before Final Agal, got ${preBeaconMonster}`);
     await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 5000 });
-    await page.keyboard.press('KeyE'); // Ignite Emberfield Grand Beacon
-    await page.waitForSelector('.stats-grid', { timeout: 8000 });
+    await page.keyboard.press('KeyE'); // Ignite Great Sacred Agal -> triggers 7.5s Climax & Monster Defeat!
+    await page.waitForFunction(() => Boolean(window.__AGAL_DEBUG__.world.grandBeacon?.lit), { timeout: 6000 });
+    await page.waitForTimeout(2200);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '06a-climax-sacred-agal.png') });
+    await page.waitForSelector('.stats-grid', { timeout: 12000 });
     await page.waitForTimeout(350);
     const finalStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
-    if (finalStage !== 4) throw new Error(`Expected final restoration stage 4, got ${finalStage}`);
+    const finalMonster = await page.evaluate(() => window.__AGAL_DEBUG__.monster.strength);
+    if (finalStage !== 4 || finalMonster !== 0) {
+      throw new Error(`Expected final stage 4 & monster 0%, got stage=${finalStage} monster=${finalMonster}`);
+    }
     await page.screenshot({ path: path.join(SHOTS_DIR, '06-victory-screen.png') });
 
     const coinsAfterEmberfield = await page.evaluate(() => window.__AGAL_DEBUG__.state.lightCoins);
