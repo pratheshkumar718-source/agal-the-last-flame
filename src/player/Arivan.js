@@ -93,6 +93,19 @@ export class Arivan {
     }
   }
 
+  setLanternVisible(visible) {
+    this.lanternLight.visible = visible;
+    this.lanternHalo.visible = visible;
+    this._sparkData.points.visible = visible;
+    if (this.modelRoot) {
+      this.modelRoot.traverse((child) => {
+        if (child.isMesh && child.name.startsWith('Lantern')) {
+          child.visible = visible;
+        }
+      });
+    }
+  }
+
   applyCosmetic(cosmeticId = 'classic') {
     const cos = getCosmeticDef(cosmeticId);
     this.currentCosmeticId = cos.id;

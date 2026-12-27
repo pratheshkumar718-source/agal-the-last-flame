@@ -7,6 +7,7 @@ function createEmptyTownProgress() {
     solvedPuzzles: [],
     collectedRelics: [],
     completedMissions: [],
+    restorationStageReached: 0,
     completed: false,
     bestTimeSeconds: null,
     checkpoint: null
@@ -47,6 +48,7 @@ export class GameState {
     this.selectedCharacterId = 'arivan';
     this.unlockedCosmetics = new Set(['classic']);
     this.selectedCosmeticId = 'classic';
+    this.introSeen = false;
   }
 
   syncActiveTownIntoProgress() {
@@ -109,6 +111,7 @@ export class GameState {
       selectedCharacterId: this.selectedCharacterId,
       unlockedCosmetics: [...this.unlockedCosmetics],
       selectedCosmeticId: this.selectedCosmeticId,
+      introSeen: this.introSeen,
       flameStability: Math.max(35, Math.round(this.flameStability)),
       savedAt: Date.now()
     };
@@ -148,6 +151,8 @@ export class GameState {
             solvedPuzzles: Array.isArray(src.solvedPuzzles) ? src.solvedPuzzles : [],
             collectedRelics: Array.isArray(src.collectedRelics) ? src.collectedRelics : [],
             completedMissions: Array.isArray(src.completedMissions) ? src.completedMissions : [],
+            restorationStageReached:
+              typeof src.restorationStageReached === 'number' ? src.restorationStageReached : 0,
             completed: Boolean(src.completed),
             bestTimeSeconds: typeof src.bestTimeSeconds === 'number' ? src.bestTimeSeconds : null,
             checkpoint: src.checkpoint && typeof src.checkpoint.x === 'number' ? src.checkpoint : null
@@ -172,6 +177,9 @@ export class GameState {
     }
     if (typeof data.selectedCosmeticId === 'string' && this.unlockedCosmetics.has(data.selectedCosmeticId)) {
       this.selectedCosmeticId = data.selectedCosmeticId;
+    }
+    if (typeof data.introSeen === 'boolean') {
+      this.introSeen = data.introSeen;
     }
 
     this.loadTownProgressIntoRuntime(this.currentTownId, false);

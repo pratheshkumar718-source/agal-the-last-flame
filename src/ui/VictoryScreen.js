@@ -33,6 +33,10 @@ export class VictoryScreen {
             <div class="val" data-role="puzzles">0 / 2</div>
           </div>
           <div class="stat-card">
+            <div class="label">Restoration Achieved</div>
+            <div class="val" data-role="restoration">100%</div>
+          </div>
+          <div class="stat-card">
             <div class="label">Completion Time</div>
             <div class="val" data-role="time">00:00</div>
           </div>
@@ -70,6 +74,7 @@ export class VictoryScreen {
     totalLamps,
     puzzlesSolved,
     totalPuzzles,
+    restorationPercent = 100,
     elapsedSeconds,
     collectibles,
     totalCollectibles,
@@ -82,6 +87,7 @@ export class VictoryScreen {
     this.el.querySelector('[data-role="coins-total"]').textContent = String(totalCoins);
     this.el.querySelector('[data-role="lamps"]').textContent = `${litLamps} / ${totalLamps}`;
     this.el.querySelector('[data-role="puzzles"]').textContent = `${puzzlesSolved} / ${totalPuzzles}`;
+    this.el.querySelector('[data-role="restoration"]').textContent = `${restorationPercent}%`;
     this.el.querySelector('[data-role="time"]').textContent = formatTime(elapsedSeconds);
     this.el.querySelector('[data-role="relics"]').textContent = `${collectibles} / ${totalCollectibles}`;
 

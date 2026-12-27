@@ -43,11 +43,11 @@ export class LampManager {
     return false;
   }
 
-  igniteLamp(lampId) {
+  igniteLamp(lampId, immediate = false) {
     const lamp = this.lampMap.get(lampId);
     if (!lamp || lamp.lit) return false;
 
-    const ignited = lamp.ignite();
+    const ignited = lamp.ignite(immediate);
     if (!ignited) return false;
 
     this.state.litLampIds.add(lamp.id);
@@ -59,7 +59,7 @@ export class LampManager {
     for (const id of ids) {
       const lamp = this.lampMap.get(id);
       if (lamp) {
-        lamp.ignite();
+        lamp.ignite(true);
       }
     }
   }

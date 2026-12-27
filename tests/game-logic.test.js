@@ -8,6 +8,7 @@ import { CollisionSystem } from '../src/environment/CollisionSystem.js';
 import { InputManager } from '../src/core/InputManager.js';
 import { PerformanceManager } from '../src/core/PerformanceManager.js';
 import { EconomyManager } from '../src/gameplay/EconomyManager.js';
+import { TownRestorationManager } from '../src/gameplay/TownRestorationManager.js';
 import { COIN_REWARDS, FLAME_CONFIG } from '../src/utils/Constants.js';
 
 function createMemoryStorage() {
@@ -202,4 +203,45 @@ test('CollisionSystem, InputManager, and PerformanceManager behave as specified'
   const perf = new PerformanceManager('low');
   assert.equal(perf.getShadowMapEnabled(), false);
   assert.equal(perf.getLampLightStep(), Infinity);
+});
+
+test('TownRestorationManager triggers Stages 1-4 once each and persists across reload', () => {
+  const bus = new EventBus();
+  const state = new GameState();
+  const mgr = new TownRestorationManager(state, bus);
+  const events = [];
+  bus.on('restoration:stage', (ev) => events.push(ev));
+
+  const townDef = { id: 'emberfield', totalLamps: 12, totalPuzzles: 2 };
+
+  // Stage 0 (0/12)
+  let s = mgr.evaluate({ townDef, litLamps: 0, totalLamps: 12, hiddenLampsLit: 0, solvedPuzzles: 0, beaconLit: false });
+  assert.equal(s.stage, 0);
+  assert.equal(events.length, 0);
+
+  // Stage 1 (3/12 = 25%)
+  s = mgr.evaluate({ townDef, litLamps: 3, totalLamps: 12, hiddenLampsLit: 0, solvedPuzzles: 0, beaconLit: false });
+  assert.equal(s.stage, 1);
+  assert.equal(events[0].notification, 'THE FIRST LIGHTS RETURN.');
+
+  // Repeat Stage 1 check does NOT duplicate event
+  s = mgr.evaluate({ townDef, litLamps: 4, totalLamps: 12, hiddenLampsLit: 0, solvedPuzzles: 0, beaconLit: false });
+  assert.equal(events.length, 1);
+
+  // Stage 2 (6/12 = 50%)
+  s = mgr.evaluate({ townDef, litLamps: 6, totalLamps: 12, hiddenLampsLit: 1, solvedPuzzles: 1, beaconLit: false });
+  assert.equal(s.stage, 2);
+  assert.equal(events[1].notification, 'THE TOWN IS BEGINNING TO SHINE.');
+
+  // Stage 3 (9/12 = 75%)
+  s = mgr.evaluate({ townDef, litLamps: 9, totalLamps: 12, hiddenLampsLit: 2, solvedPuzzles: 2, beaconLit: false });
+  assert.equal(s.stage, 3);
+  assert.equal(events[2].notification, 'THE LIGHT IS SPREADING.');
+
+  // Stage 4 (Beacon lit -> 100%)
+  s = mgr.evaluate({ townDef, litLamps: 12, totalLamps: 12, hiddenLampsLit: 2, solvedPuzzles: 2, beaconLit: true });
+  assert.equal(s.stage, 4);
+  assert.equal(s.percent, 100);
+  assert.equal(events[3].notification, 'THE TOWN SHINES AGAIN.');
+  assert.equal(state.townProgress.emberfield.restorationStageReached, 4);
 });

@@ -24,6 +24,9 @@ export class WorldBuilder {
     this.grandBeacon = null;
     this.celebrationFlames = null;
     this.animatedWater = [];
+    this.stageProps = { 1: [], 2: [], 3: [] };
+    this.transferOrb = null;
+    this.transferAnim = null;
     this.rampStartZ = -48;
     this.rampEndZ = -74;
     this.summitHeight = 3.8;
@@ -50,6 +53,9 @@ export class WorldBuilder {
     this.relics = [];
     this.secretPaths = [];
     this.animatedWater = [];
+    this.stageProps = { 1: [], 2: [], 3: [] };
+    this.transferOrb = null;
+    this.transferAnim = null;
     this.grandBeacon = null;
     this.celebrationFlames = null;
   }
@@ -67,6 +73,45 @@ export class WorldBuilder {
       this._buildMistwood();
     } else {
       this._buildEmberfield();
+    }
+    this._createTransferOrb();
+    this.applyRestorationStage(0);
+  }
+
+  _createTransferOrb() {
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffd268, transparent: true, opacity: 0.95 })
+    );
+    orb.visible = false;
+    this.root.add(orb);
+    this.transferOrb = orb;
+  }
+
+  triggerFlameTransfer(fromPos, toPos) {
+    if (!this.transferOrb) return;
+    this.transferAnim = {
+      from: fromPos.clone(),
+      to: toPos.clone(),
+      t: 0,
+      duration: 0.28
+    };
+    this.transferOrb.position.copy(fromPos);
+    this.transferOrb.visible = true;
+  }
+
+  _registerStageProp(stage, obj) {
+    if (!this.stageProps[stage]) this.stageProps[stage] = [];
+    obj.visible = false;
+    this.stageProps[stage].push(obj);
+  }
+
+  applyRestorationStage(stage) {
+    for (const s of [1, 2, 3]) {
+      const visible = stage >= s;
+      for (const obj of this.stageProps[s] || []) {
+        obj.visible = visible;
+      }
     }
   }
 
@@ -442,6 +487,29 @@ export class WorldBuilder {
     this._addSummitAndBeacon({ z: -76, height: 3.8, rampStart: -48, rampEnd: -73 });
     this._buildCelebrationFlames(0xffc84d);
 
+    // Stage 1-3 Emberfield restoration props (hanging lanterns, garlands, summit guide beacons)
+    const garlandMat = new THREE.MeshStandardMaterial({ color: 0xffb838, emissive: 0xff8c1a, emissiveIntensity: 0.9 });
+    for (const [gx, gz] of [[-5.5, 22], [5.5, 16], [-5.5, 4], [5.5, -10]]) {
+      const post = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), garlandMat);
+      post.position.set(gx, 2.2, gz);
+      this.root.add(post);
+      this._registerStageProp(1, post);
+    }
+    const festoonMat = new THREE.MeshStandardMaterial({ color: 0xffcf59, emissive: 0xffa624, emissiveIntensity: 0.7 });
+    const festoonArch = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.16, 0.16), festoonMat);
+    festoonArch.position.set(0, 3.3, 12);
+    this.root.add(festoonArch);
+    this._registerStageProp(2, festoonArch);
+
+    const guideMat = new THREE.MeshBasicMaterial({ color: 0xffd56b, transparent: true, opacity: 0.75 });
+    for (let z = -48; z >= -70; z -= 5.5) {
+      const marker = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), guideMat);
+      marker.rotation.x = -Math.PI / 2;
+      marker.position.set(0, this.getGroundY(z) + 0.08, z);
+      this.root.add(marker);
+      this._registerStageProp(3, marker);
+    }
+
     // 14 Lamps (including Network 1 hidden wing lamps ef_6 & ef_7, and Network 2 sequence ef_9->ef_10->ef_11)
     this._addLamp({ id: 'ef_1', levelId: 1, x: -3.5, z: 32 });
     this._addLamp({ id: 'ef_2', levelId: 1, x: 3.5, z: 29 });
@@ -549,6 +617,23 @@ export class WorldBuilder {
 
     this._addSummitAndBeacon({ z: -80, height: 4.0, rampStart: -52, rampEnd: -77, stoneHex: 0x5a6a85, flameHex: 0xffc65c });
     this._buildCelebrationFlames(0x9be2ff);
+
+    // Stage 1-3 Frostvale restoration props (warm snow-side torches & summit ridge beacons)
+    const frostTorchMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff7b00, emissiveIntensity: 1.4 });
+    for (const [fx, fz] of [[-4.8, 22], [4.8, 12], [-4.8, -32], [4.8, -38]]) {
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), frostTorchMat);
+      ember.position.set(fx, 1.4, fz);
+      this.root.add(ember);
+      this._registerStageProp(fx > 0 ? 2 : 1, ember);
+    }
+    const snowGuideMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.72 });
+    for (let z = -52; z >= -74; z -= 5.5) {
+      const marker = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), snowGuideMat);
+      marker.rotation.x = -Math.PI / 2;
+      marker.position.set(0, this.getGroundY(z) + 0.08, z);
+      this.root.add(marker);
+      this._registerStageProp(3, marker);
+    }
 
     // 12 Frostvale Lamps:
     // Puzzle 1: fv_4 & fv_5 melt ice gate_fv_bridge and reveal safe-path bridge lamps fv_6 & fv_7
@@ -675,6 +760,23 @@ export class WorldBuilder {
     this._addSummitAndBeacon({ z: -82, height: 3.8, rampStart: -53, rampEnd: -79, stoneHex: 0x3b4f48, flameHex: 0x73f2c4 });
     this._buildCelebrationFlames(0x88ffd2);
 
+    // Stage 1-3 Mistwood restoration props (luminous forest blossoms & sanctuary stepping beacons)
+    const blossomMat = new THREE.MeshStandardMaterial({ color: 0x7af5cc, emissive: 0x34d19f, emissiveIntensity: 1.3 });
+    for (const [bx, bz, st] of [[-7, 20, 1], [7, 14, 1], [-8, -22, 2], [8, -28, 2]]) {
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), blossomMat);
+      glow.position.set(bx, 0.45, bz);
+      this.root.add(glow);
+      this._registerStageProp(st, glow);
+    }
+    const mistGuideMat = new THREE.MeshBasicMaterial({ color: 0x9bffdc, transparent: true, opacity: 0.72 });
+    for (let z = -53; z >= -76; z -= 5.5) {
+      const marker = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), mistGuideMat);
+      marker.rotation.x = -Math.PI / 2;
+      marker.position.set(0, this.getGroundY(z) + 0.08, z);
+      this.root.add(marker);
+      this._registerStageProp(3, marker);
+    }
+
     // 12 Mistwood Lamps:
     // Puzzle 1 (mw_grove_reveal): mw_3 & mw_4 reveal hidden stream lanterns mw_5 & mw_6
     // Puzzle 2 (3-stage Spirit Cascade): mw_7, mw_8 -> reveal mw_9, mw_10 -> opens gate_mw_sanctuary + spirit path
@@ -724,6 +826,17 @@ export class WorldBuilder {
   update(dt, windVector, windIntensity) {
     this._time += dt;
     this.treeBuilder.update(this._time, windVector, windIntensity);
+
+    if (this.transferAnim && this.transferOrb) {
+      this.transferAnim.t += dt;
+      const p = Math.min(1, this.transferAnim.t / this.transferAnim.duration);
+      this.transferOrb.position.lerpVectors(this.transferAnim.from, this.transferAnim.to, p);
+      this.transferOrb.position.y += Math.sin(p * Math.PI) * 0.65;
+      if (p >= 1) {
+        this.transferOrb.visible = false;
+        this.transferAnim = null;
+      }
+    }
 
     for (const lamp of this.lamps) {
       lamp.update(dt, windIntensity);

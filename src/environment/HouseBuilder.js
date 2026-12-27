@@ -98,11 +98,16 @@ export class HouseBuilder {
     return group;
   }
 
-  setTownWarmth(ratio) {
+  setTownWarmth(ratio, restorationStage = 0) {
     const r = Math.max(0, Math.min(1, ratio));
-    for (const mat of this.houseGlowMaterials) {
-      mat.emissiveIntensity = 0.05 + r * 1.45;
-      mat.color.setHex(r > 0.35 ? 0xffe2a0 : 0x1e2138);
+    const stageBoost = restorationStage >= 3 ? 0.45 : restorationStage >= 2 ? 0.25 : restorationStage >= 1 ? 0.1 : 0;
+    const intensity = 0.04 + r * 1.3 + stageBoost;
+    for (let i = 0; i < this.houseGlowMaterials.length; i++) {
+      const mat = this.houseGlowMaterials[i];
+      // Stage 1 warms half the homes, Stage 2+ warms all homes progressively
+      const activeFactor = restorationStage === 0 ? r * 0.4 : restorationStage === 1 && i % 2 === 1 ? 0.35 : 1.0;
+      mat.emissiveIntensity = intensity * activeFactor;
+      mat.color.setHex(intensity * activeFactor > 0.32 ? 0xffe2a0 : 0x1e2138);
     }
   }
 }

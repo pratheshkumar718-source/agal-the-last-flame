@@ -1,4 +1,5 @@
 import { getTownDef } from '../world/WorldDefs.js';
+import { TownRestorationManager } from './TownRestorationManager.js';
 
 export class LevelManager {
   constructor(gameState, lampManager, worldBuilder, houseBuilder, lightingSystem, windSystem, economy, eventBus) {
@@ -10,6 +11,8 @@ export class LevelManager {
     this.wind = windSystem;
     this.economy = economy;
     this.eventBus = eventBus;
+    this.restoration = new TownRestorationManager(gameState, eventBus);
+    this.lastStatus = { stage: 0, stageName: 'Darkness', percent: 0 };
   }
 
   getCurrentTownDef() {
@@ -20,16 +23,16 @@ export class LevelManager {
     return this.getCurrentTownDef().bounds;
   }
 
-  evaluateProgress() {
+  evaluateProgress(silent = false) {
     const town = this.getCurrentTownDef();
     const totals = this.lamps.getTotalCounts();
+    const hiddenLit = this.lamps.lamps.filter((l) => l.hiddenUntilReveal && l.lit).length;
     const ratio = totals.total ? totals.lit / totals.total : 0;
 
     // Award mid-town mission milestone once >= 50% of town lamps are illuminated
     if (totals.lit >= Math.ceil(totals.total * 0.5) && !this.state.completedMissions.has('halfway')) {
       this.state.completedMissions.add('halfway');
       this.economy?.awardMissionComplete(town.id, 'halfway');
-      this.eventBus.emit('ui:toast', `${town.name} Milestone Complete! +100 Light Coins`);
     }
 
     // Checkpoint update once northern gate opens
@@ -41,7 +44,20 @@ export class LevelManager {
       this.state.checkpoint = { x: 0, z: -46 };
     }
 
-    this.houses.setTownWarmth(ratio);
-    this.lighting.setProgress(ratio, this.state.mode === 'victory');
+    const status = this.restoration.evaluate({
+      townDef: town,
+      litLamps: totals.lit,
+      totalLamps: totals.total,
+      hiddenLampsLit: hiddenLit,
+      solvedPuzzles: this.state.solvedPuzzles.size,
+      beaconLit: Boolean(this.world.grandBeacon?.lit),
+      silent
+    });
+    this.lastStatus = status;
+
+    this.world.applyRestorationStage(status.stage);
+    this.houses.setTownWarmth(ratio, status.stage);
+    this.lighting.setProgress(status.percent / 100, this.state.mode === 'victory');
+    return status;
   }
 }

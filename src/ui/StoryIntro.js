@@ -1,101 +1,71 @@
-import { GAME_TAGLINE, GAME_TITLE } from '../utils/Constants.js';
+import { GAME_TITLE } from '../utils/Constants.js';
 
-const INTRO_BEATS = [
-  {
-    speaker: 'Storyteller',
-    text: 'On the eve of the Festival of Lights, the coastal town of Emberfield lined its streets with clay oil lamps and chalk courtyard patterns.'
-  },
-  {
-    speaker: 'Storyteller',
-    text: 'Suddenly, a fierce storm swept across the land. Every lantern went out, plunging the quiet towns into darkness.'
-  },
-  {
-    speaker: 'Elder Bran',
-    text: 'Hold fast! My hands shielded this final sacred flame from the gale. Take this brass lantern and restore our light.'
-  },
-  {
-    speaker: 'Elder Bran',
-    text: '"A flame is never just a flame. It carries hope. As long as one light remains, darkness has not won."'
-  }
-];
-
+/**
+ * UI overlay for the 3D Cinematic Opening Experience:
+ * black fade-in/out curtain, synchronized subtitle bar, Skip Introduction button,
+ * and closing promise card ("ONE FLAME. A THOUSAND LIGHTS. ONE PROMISE.").
+ */
 export class StoryIntro {
-  constructor(root, { onComplete, onAdvanceSound }) {
+  constructor(root, { onComplete }) {
     this.root = root;
     this.onComplete = onComplete;
-    this.onAdvanceSound = onAdvanceSound;
-    this.stepIndex = 0;
-    this.titleShown = false;
-    this._titleTimer = null;
 
     this.el = document.createElement('div');
     this.el.className = 'intro-overlay hidden';
     this.el.innerHTML = `
-      <button class="btn btn-ghost intro-skip" data-action="skip" type="button">Skip Intro</button>
-      <div class="panel-card dialogue-box fade-in" data-role="beat-box">
+      <div class="intro-fade-curtain" data-role="curtain"></div>
+      <button class="btn btn-ghost intro-skip" data-action="skip" type="button">Skip Introduction</button>
+
+      <div class="panel-card dialogue-box intro-subtitle-bar" data-role="sub-box">
         <div class="dialogue-speaker" data-role="speaker"></div>
-        <p class="dialogue-text" data-role="text"></p>
-        <div class="dialogue-footer">
-          <span data-role="progress"></span>
-          <button class="btn btn-primary" data-action="next" type="button">Continue</button>
-        </div>
+        <p class="dialogue-text" data-role="text" style="margin-bottom:0;"></p>
       </div>
+
       <div class="intro-title-card hidden fade-in" data-role="title-card">
         <h1>${GAME_TITLE}</h1>
-        <p>${GAME_TAGLINE}</p>
+        <p>ONE FLAME. A THOUSAND LIGHTS. ONE PROMISE.</p>
       </div>
     `;
 
-    this.beatBox = this.el.querySelector('[data-role="beat-box"]');
+    this.curtain = this.el.querySelector('[data-role="curtain"]');
+    this.subBox = this.el.querySelector('[data-role="sub-box"]');
     this.speakerEl = this.el.querySelector('[data-role="speaker"]');
     this.textEl = this.el.querySelector('[data-role="text"]');
-    this.progressEl = this.el.querySelector('[data-role="progress"]');
     this.titleCard = this.el.querySelector('[data-role="title-card"]');
 
-    this.el.querySelector('[data-action="next"]').addEventListener('click', () => this.next());
     this.el.querySelector('[data-action="skip"]').addEventListener('click', () => this.finish());
-
     this.root.appendChild(this.el);
   }
 
   start() {
-    this.stepIndex = 0;
-    this.titleShown = false;
-    if (this._titleTimer) clearTimeout(this._titleTimer);
     this.titleCard.classList.add('hidden');
-    this.beatBox.classList.remove('hidden');
+    this.subBox.classList.remove('hidden');
+    this.curtain.style.opacity = '1';
     this.el.classList.remove('hidden');
-    this._renderBeat();
   }
 
-  _renderBeat() {
-    const beat = INTRO_BEATS[this.stepIndex];
-    this.speakerEl.textContent = beat.speaker;
-    this.textEl.textContent = beat.text;
-    this.progressEl.textContent = `${this.stepIndex + 1} / ${INTRO_BEATS.length}`;
-  }
+  updateShot({ speaker, subtitle, fadeOpacity, showTitle }) {
+    this.curtain.style.opacity = String(Math.max(0, Math.min(1, fadeOpacity ?? 0)));
 
-  next() {
-    if (this.titleShown) {
-      this.finish();
-      return;
-    }
-    this.onAdvanceSound?.();
-    this.stepIndex++;
-    if (this.stepIndex < INTRO_BEATS.length) {
-      this._renderBeat();
-    } else {
-      this.titleShown = true;
-      this.beatBox.classList.add('hidden');
+    if (showTitle) {
+      this.subBox.classList.add('hidden');
       this.titleCard.classList.remove('hidden');
-      this._titleTimer = setTimeout(() => this.finish(), 2000);
+    } else {
+      this.titleCard.classList.add('hidden');
+      if (subtitle) {
+        this.subBox.classList.remove('hidden');
+        this.speakerEl.textContent = speaker || '';
+        this.speakerEl.classList.toggle('hidden', !speaker);
+        this.textEl.textContent = subtitle;
+      } else {
+        this.subBox.classList.add('hidden');
+      }
     }
   }
 
   finish() {
-    if (this._titleTimer) clearTimeout(this._titleTimer);
     this.el.classList.add('hidden');
-    this.onComplete();
+    this.onComplete?.();
   }
 
   isVisible() {

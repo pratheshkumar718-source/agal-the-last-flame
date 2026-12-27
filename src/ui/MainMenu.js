@@ -1,11 +1,12 @@
 import { GAME_TAGLINE, GAME_TITLE } from '../utils/Constants.js';
 
 export class MainMenu {
-  constructor(root, { onStartAdventure, onWorldMap, onCharacters, onSettings }) {
+  constructor(root, { onStartAdventure, onWorldMap, onCharacters, onReplayIntro, onSettings }) {
     this.root = root;
     this.onStartAdventure = onStartAdventure;
     this.onWorldMap = onWorldMap;
     this.onCharacters = onCharacters;
+    this.onReplayIntro = onReplayIntro;
     this.onSettings = onSettings;
 
     this.el = document.createElement('div');
@@ -37,7 +38,10 @@ export class MainMenu {
           <button class="btn" data-action="world-map" type="button">World Map</button>
           <button class="btn" data-action="characters" type="button">Characters</button>
           <button class="btn" data-action="settings" type="button">Settings</button>
-          <button class="btn btn-ghost" data-action="credits" type="button">Credits</button>
+          <div class="menu-subactions">
+            <button class="btn btn-ghost" data-action="replay-intro" type="button">Replay Intro</button>
+            <button class="btn btn-ghost" data-action="credits" type="button">Credits</button>
+          </div>
         </div>
         <p class="menu-footer-note">
           WASD / Arrows to Move &bull; E to Light / Talk &bull; Hold SPACE to Shield Flame
@@ -75,6 +79,7 @@ export class MainMenu {
     this.startBtn.addEventListener('click', () => this.onStartAdventure());
     this.el.querySelector('[data-action="world-map"]').addEventListener('click', () => this.onWorldMap());
     this.el.querySelector('[data-action="characters"]').addEventListener('click', () => this.onCharacters());
+    this.el.querySelector('[data-action="replay-intro"]').addEventListener('click', () => this.onReplayIntro());
     this.el.querySelector('[data-action="settings"]').addEventListener('click', () => this.onSettings());
     this.el.querySelector('[data-action="credits"]').addEventListener('click', () => {
       this.creditsModal.classList.remove('hidden');

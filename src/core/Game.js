@@ -11,6 +11,7 @@ import { AudioManager } from './AudioManager.js';
 import { InputManager } from './InputManager.js';
 import { PerformanceManager } from './PerformanceManager.js';
 import { SceneManager } from './SceneManager.js';
+import { CinematicDirector } from './CinematicDirector.js';
 import { Arivan } from '../player/Arivan.js';
 import { PlayerController } from '../player/PlayerController.js';
 import { FlameController } from '../player/FlameController.js';
@@ -86,6 +87,19 @@ export class Game {
     this._menuAngle = 0;
     this._victoryTimer = null;
     this._settingsReturnTarget = 'menu';
+    this._introReturnMode = 'gameplay'; // 'gameplay' | 'menu'
+    this._fromVec = new THREE.Vector3();
+    this._toVec = new THREE.Vector3();
+
+    this.cinematic = new CinematicDirector({
+      sceneMgr: this.sceneMgr,
+      world: this.world,
+      player: this.player,
+      arivan: this.arivan,
+      npcs: this.npcs,
+      lighting: this.lighting,
+      wind: this.wind
+    });
 
     this._initUI();
     this._bindEvents();
@@ -98,7 +112,7 @@ export class Game {
         if (this.saveManager.hasSave()) {
           this.startTown(this.state.currentTownId, false, false);
         } else {
-          this.startTown('emberfield', true, true);
+          this.startTown('emberfield', true, !this.state.introSeen);
         }
       },
       onWorldMap: () => {
@@ -110,6 +124,10 @@ export class Game {
         this.audio.unlock();
         this.mainMenu.hide();
         this.charSelectUI.show(this.state);
+      },
+      onReplayIntro: () => {
+        this.audio.unlock();
+        this.playOpeningCinematic('menu');
       },
       onSettings: () => {
         this.audio.unlock();
@@ -165,8 +183,7 @@ export class Game {
     });
 
     this.storyIntro = new StoryIntro(this.uiRoot, {
-      onAdvanceSound: () => this.audio.playDialogueBlip(),
-      onComplete: () => this.beginGameplay()
+      onComplete: () => this._finishOpeningCinematic()
     });
 
     this.hud = new HUD(this.uiRoot, this.input, {
@@ -282,9 +299,7 @@ export class Game {
     });
 
     this.eventBus.on('input:advanceDialogue', () => {
-      if (this.storyIntro.isVisible()) {
-        this.storyIntro.next();
-      } else if (this.dialogue.isOpen()) {
+      if (this.dialogue.isOpen()) {
         this.dialogue.advance();
       }
     });
@@ -295,10 +310,16 @@ export class Game {
       this.flame.boost();
       this.economy.awardLampLit(this.state.currentTownId, lamp.id, lamp.hiddenUntilReveal);
       this.puzzles.onLampLit(lamp);
-      this.levels.evaluateProgress();
-      this.npcs.updateVisibility(this.state.litLampIds.size, false);
+      const status = this.levels.evaluateProgress(false);
+      this.npcs.updateVisibility(status.stage, false);
       this.saveManager.saveProgress(this.state);
       this.refreshMenuSummary();
+    });
+
+    this.eventBus.on('restoration:stage', ({ stageName, notification }) => {
+      this.audio.playRestorationStage();
+      this.hud.showRestorationBanner(stageName, notification);
+      this.saveManager.saveProgress(this.state);
     });
 
     this.eventBus.on('puzzle:solved', ({ id, message }) => {
@@ -310,6 +331,7 @@ export class Game {
     });
 
     this.eventBus.on('coins:earned', ({ amount, reason }) => {
+      this.audio.playCoinReward();
       this.hud.showCoinToast(amount, reason);
     });
 
@@ -393,8 +415,40 @@ export class Game {
 
     const cp = this.state.checkpoint;
     this.player.setPosition(cp.x, cp.z, Math.PI);
-    this.levels.evaluateProgress();
-    this.npcs.updateVisibility(this.state.litLampIds.size, false);
+    const status = this.levels.evaluateProgress(true);
+    this.npcs.updateVisibility(status.stage, false);
+  }
+
+  playOpeningCinematic(returnMode = 'menu') {
+    this._introReturnMode = returnMode;
+    this.mainMenu.hide();
+    this.worldMapUI.hide();
+    this.charSelectUI.hide();
+    this.hud.hide();
+    if (this.state.currentTownId !== 'emberfield' || this.world.currentTownId !== 'emberfield') {
+      this._loadTownScene('emberfield', true);
+    } else {
+      for (const lamp of this.world.lamps) lamp.extinguish();
+    }
+    this.state.mode = 'intro';
+    this.storyIntro.start();
+    this.cinematic.start({
+      onShotUpdate: (shot) => this.storyIntro.updateShot(shot),
+      onFinish: () => this._finishOpeningCinematic()
+    });
+  }
+
+  _finishOpeningCinematic() {
+    this.cinematic.stop();
+    this.state.introSeen = true;
+    this.saveManager.saveProgress(this.state);
+
+    if (this._introReturnMode === 'gameplay') {
+      this._loadTownScene('emberfield', true);
+      this.beginGameplay();
+    } else {
+      this.returnToMainMenu();
+    }
   }
 
   _setupMenuPreviewScene() {
@@ -414,17 +468,11 @@ export class Game {
     this.extinguishedOverlay.hide();
     this.victoryScreen.hide();
 
-    this._loadTownScene(townId, freshRun);
-    this.saveManager.saveProgress(this.state);
-
     if (showPrologue) {
-      this.state.mode = 'intro';
-      this.lighting.setProgress(0, false);
-      this.wind.setBaseIntensity(0.7);
-      this.sceneMgr.setCinematicCamera(new THREE.Vector3(2.8, 3.4, 41.0), new THREE.Vector3(-1.8, 1.0, 34.4));
-      this.sceneMgr.updateCamera(this.player.position, 1, 1, true);
-      this.storyIntro.start();
+      this.playOpeningCinematic('gameplay');
     } else {
+      this._loadTownScene(townId, freshRun);
+      this.saveManager.saveProgress(this.state);
       this.beginGameplay();
     }
   }
@@ -435,8 +483,8 @@ export class Game {
     this.player.locked = false;
     const town = getTownDef(this.state.currentTownId);
     this.wind.setWeather(town.weatherType, town.windBaseIntensity);
-    this.levels.evaluateProgress();
-    this.npcs.updateVisibility(this.state.litLampIds.size, false);
+    const status = this.levels.evaluateProgress(true);
+    this.npcs.updateVisibility(status.stage, false);
     this.sceneMgr.updateCamera(this.player.position, 1, 1, true);
     this.hud.show();
     this.hud.showToast(
@@ -493,6 +541,7 @@ export class Game {
 
   returnToMainMenu() {
     if (this._victoryTimer) clearTimeout(this._victoryTimer);
+    this.cinematic.stop();
     this.sceneMgr.clearCinematicCamera();
     this.hud.hide();
     this.pauseMenu.hide();
@@ -519,10 +568,17 @@ export class Game {
     if (!target) return;
 
     if (target.type === 'lamp') {
-      const ok = this.lampMgr.igniteLamp(target.item.id);
-      if (ok) {
-        this.arivan.animator?.triggerLightLamp();
-      }
+      const lamp = target.item;
+      this.player.facingYaw = Math.atan2(
+        lamp.x - this.player.position.x,
+        lamp.z - this.player.position.z
+      );
+      this.arivan.group.rotation.y = this.player.facingYaw;
+      this.arivan.animator?.triggerLightLamp();
+      this._fromVec.set(this.player.position.x, this.player.position.y + 0.95, this.player.position.z);
+      this._toVec.set(lamp.x, lamp.y + 0.85, lamp.z);
+      this.world.triggerFlameTransfer(this._fromVec, this._toVec);
+      this.lampMgr.igniteLamp(lamp.id);
     } else if (target.type === 'beacon') {
       this._triggerVictorySequence();
     } else if (target.type === 'npc') {
@@ -539,9 +595,10 @@ export class Game {
 
     const town = getTownDef(this.state.currentTownId);
     this.world.igniteGrandBeacon();
+    const status = this.levels.evaluateProgress(false);
     this.lighting.setProgress(1, true);
     this.wind.setBaseIntensity(0.08);
-    this.npcs.updateVisibility(this.state.litLampIds.size, true);
+    this.npcs.updateVisibility(status.stage, true);
     this.arivan.animator?.setState(ANIM_STATES.VICTORY, true);
     this.audio.playFinalBeacon();
     triggerHaptic(this.settings.vibration, [50, 60, 100]);
@@ -580,6 +637,7 @@ export class Game {
         totalLamps: totals.total,
         puzzlesSolved: this.state.solvedPuzzles.size,
         totalPuzzles: town.totalPuzzles,
+        restorationPercent: 100,
         elapsedSeconds: this.state.elapsedSeconds,
         collectibles: this.state.collectedRelics.size,
         totalCollectibles: this.world.relics.length,
@@ -649,11 +707,7 @@ export class Game {
     }
 
     if (this.state.mode === 'intro') {
-      this.sceneMgr.updateCamera(this.player.position, dt, 1.0);
-      this.wind.update(dt, this.player.position);
-      this.world.update(dt, this.wind.vector, this.wind.intensity);
-      this.npcs.update(dt, this.player.position, false);
-      this.arivan.updateVisuals(dt, 90, true, this.wind.vector, 0);
+      this.cinematic.update(dt);
       return;
     }
 
@@ -698,7 +752,7 @@ export class Game {
 
     this.lighting.updateFollow(this.player.position);
     this.sceneMgr.updateCamera(this.player.position, dt, this.settings.cameraSensitivity);
-    this.levels.evaluateProgress();
+    const status = this.levels.evaluateProgress(false);
     this._checkRelics();
 
     this._nearestTarget = this._findNearestInteractive();
@@ -707,6 +761,8 @@ export class Game {
       flameStability: this.state.flameStability,
       litLamps: totals.lit,
       totalLamps: totals.total,
+      restorationPercent: status.percent,
+      restorationStageName: status.stageName,
       lightCoins: this.state.lightCoins,
       elapsedSeconds: this.state.elapsedSeconds,
       objective: this.objectives.getCurrentObjective(),

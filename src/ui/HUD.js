@@ -26,6 +26,15 @@ export class HUD {
             <div class="hud-stat-label">Lamps</div>
             <div class="hud-stat-value" data-role="lamps-count">0 / 14</div>
           </div>
+          <div class="hud-pill restoration-meter-box">
+            <div class="flame-meter-head">
+              <span data-role="restoration-stage">Darkness</span>
+              <strong data-role="restoration-pct">0%</strong>
+            </div>
+            <div class="flame-bar-track">
+              <div class="restoration-bar-fill" data-role="restoration-fill"></div>
+            </div>
+          </div>
           <div class="hud-pill hud-compact-stat hud-coin-stat">
             <div class="hud-stat-label">Light Coins</div>
             <div class="hud-stat-value" data-role="coin-count">0</div>
@@ -118,15 +127,21 @@ export class HUD {
     this.toastEl.className = 'toast-banner hidden fade-in';
     this.coinToastEl = document.createElement('div');
     this.coinToastEl.className = 'coin-toast hidden fade-in';
+    this.restorationBannerEl = document.createElement('div');
+    this.restorationBannerEl.className = 'restoration-banner hidden fade-in';
 
     this.root.appendChild(this.toastEl);
     this.root.appendChild(this.coinToastEl);
+    this.root.appendChild(this.restorationBannerEl);
     this.root.appendChild(this.el);
     this.root.appendChild(this.orientOverlay);
 
     this.flamePct = this.el.querySelector('[data-role="flame-pct"]');
     this.flameFill = this.el.querySelector('[data-role="flame-fill"]');
     this.lampsCount = this.el.querySelector('[data-role="lamps-count"]');
+    this.restorationStageEl = this.el.querySelector('[data-role="restoration-stage"]');
+    this.restorationPctEl = this.el.querySelector('[data-role="restoration-pct"]');
+    this.restorationFillEl = this.el.querySelector('[data-role="restoration-fill"]');
     this.coinCount = this.el.querySelector('[data-role="coin-count"]');
     this.timerEl = this.el.querySelector('[data-role="timer"]');
     this.objTitle = this.el.querySelector('[data-role="obj-title"]');
@@ -151,6 +166,7 @@ export class HUD {
 
     this._toastTimer = null;
     this._coinToastTimer = null;
+    this._restorationTimer = null;
     this._setupMobileControls();
     this._onViewportChange = () => this.updateMobileVisibility();
     window.addEventListener('resize', this._onViewportChange);
@@ -297,11 +313,23 @@ export class HUD {
 
   showCoinToast(amount, reason) {
     if (this._coinToastTimer) clearTimeout(this._coinToastTimer);
-    this.coinToastEl.innerHTML = `<span class="coin-orb">&#10022;</span> +${amount} Light Coins &bull; ${reason}`;
+    this.coinToastEl.innerHTML = `<span class="coin-orb">&#10022;</span> +${amount} LIGHT COINS &bull; ${reason}`;
     this.coinToastEl.classList.remove('hidden');
     this._coinToastTimer = setTimeout(() => {
       this.coinToastEl.classList.add('hidden');
     }, 2600);
+  }
+
+  showRestorationBanner(stageName, message) {
+    if (this._restorationTimer) clearTimeout(this._restorationTimer);
+    this.restorationBannerEl.innerHTML = `
+      <div class="restoration-banner-stage">${stageName}</div>
+      <div class="restoration-banner-msg">${message}</div>
+    `;
+    this.restorationBannerEl.classList.remove('hidden');
+    this._restorationTimer = setTimeout(() => {
+      this.restorationBannerEl.classList.add('hidden');
+    }, 3800);
   }
 
   setHighContrast(enabled) {
@@ -312,6 +340,8 @@ export class HUD {
     flameStability,
     litLamps,
     totalLamps,
+    restorationPercent = 0,
+    restorationStageName = 'Darkness',
     lightCoins,
     elapsedSeconds,
     objective,
@@ -327,6 +357,9 @@ export class HUD {
     this.flameFill.classList.toggle('critical', pct <= 25);
 
     this.lampsCount.textContent = `${litLamps} / ${totalLamps}`;
+    this.restorationStageEl.textContent = restorationStageName;
+    this.restorationPctEl.textContent = `${restorationPercent}%`;
+    this.restorationFillEl.style.width = `${restorationPercent}%`;
     this.coinCount.textContent = String(lightCoins ?? 0);
     this.timerEl.textContent = formatTime(elapsedSeconds);
     this.objTitle.textContent = objective.title;
@@ -360,6 +393,7 @@ export class HUD {
     this.promptEl.classList.add('hidden');
     this.orientOverlay.classList.add('hidden');
     this.coinToastEl.classList.add('hidden');
+    this.restorationBannerEl.classList.add('hidden');
     this.input.resetAll();
   }
 }

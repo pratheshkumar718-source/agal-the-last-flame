@@ -116,6 +116,12 @@
   font-size: 0.98rem;
 }
 
+.menu-subactions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
 .menu-footer-note {
   margin-top: 1rem;
   margin-bottom: 0;
@@ -808,14 +814,29 @@
   justify-content: flex-end;
   align-items: center;
   padding: 2rem 1.25rem 2.4rem;
-  background: linear-gradient(180deg, rgba(6, 8, 22, 0.35) 0%, rgba(6, 8, 22, 0.25) 55%, rgba(6, 8, 22, 0.85) 100%);
+  background: linear-gradient(180deg, rgba(6, 8, 22, 0.22) 0%, rgba(6, 8, 22, 0.14) 55%, rgba(6, 8, 22, 0.78) 100%);
   z-index: 30;
+}
+
+.intro-fade-curtain {
+  position: absolute;
+  inset: 0;
+  background: #050712;
+  pointer-events: none;
+  transition: opacity 0.35s linear;
+  z-index: 1;
 }
 
 .intro-skip {
   position: absolute;
-  top: 1.25rem;
-  right: 1.25rem;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 4;
+}
+
+.intro-subtitle-bar {
+  z-index: 3;
+  text-align: center;
 }
 
 .intro-title-card {
@@ -826,8 +847,9 @@
   justify-content: center;
   align-items: center;
   text-align: center;
-  background: radial-gradient(circle, rgba(28, 21, 52, 0.68), rgba(7, 9, 20, 0.94));
+  background: radial-gradient(circle, rgba(28, 21, 52, 0.58), rgba(7, 9, 20, 0.90));
   pointer-events: none;
+  z-index: 2;
 }
 
 .intro-title-card h1 {

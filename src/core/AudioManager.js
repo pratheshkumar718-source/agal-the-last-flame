@@ -181,20 +181,77 @@ export class AudioManager {
   playLampIgnite() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Warm whoosh + bell harmonic
-    const notes = [523.25, 659.25, 783.99];
+    // Soft flame whoosh (filtered noise burst)
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
+      const wg = this.ctx.createGain();
+      wg.gain.setValueAtTime(0.001, now);
+      wg.gain.exponentialRampToValueAtTime(0.12, now + 0.05);
+      wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      src.connect(filter);
+      filter.connect(wg);
+      wg.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.36);
+    }
+
+    // Warm bell harmonic + magical sparkle
+    const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, idx) => {
       const osc = this.ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + idx * 0.055);
+      osc.type = idx === 3 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.06);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.001, now + idx * 0.055);
-      g.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.055 + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.55);
+      g.gain.setValueAtTime(0.001, now + idx * 0.06);
+      g.gain.exponentialRampToValueAtTime(idx === 3 ? 0.07 : 0.1, now + idx * 0.06 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.55);
       osc.connect(g);
       g.connect(this.sfxGain);
-      osc.start(now + idx * 0.055);
-      osc.stop(now + idx * 0.055 + 0.6);
+      osc.start(now + idx * 0.06);
+      osc.stop(now + idx * 0.06 + 0.6);
+    });
+  }
+
+  playCoinReward() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = [880, 1174.66];
+    notes.forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.065);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + i * 0.065);
+      g.gain.exponentialRampToValueAtTime(0.065, now + i * 0.065 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.32);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.35);
+    });
+  }
+
+  playRestorationStage() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const chord = [261.63, 329.63, 392.0, 523.25, 659.25];
+    chord.forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.08);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + i * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, now + i * 0.08 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 1.1);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + 1.15);
     });
   }
 

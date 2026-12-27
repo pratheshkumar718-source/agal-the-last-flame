@@ -52,8 +52,17 @@ async function run() {
     await page.waitForTimeout(500);
     await assertNoTamilText(page, 'MainMenu');
 
-    // 1. Main Menu screenshot
+    // 1. Main Menu screenshot & Replay Intro Cinematic check
     await page.screenshot({ path: path.join(SHOTS_DIR, '01-main-menu.png') });
+    await page.click('[data-action="replay-intro"]');
+    await page.waitForSelector('.intro-overlay:not(.hidden)', { timeout: 5000 });
+    await page.waitForFunction(
+      () => document.querySelector('.intro-subtitle-bar [data-role="text"]')?.textContent?.includes('flame is never just a flame'),
+      { timeout: 20000 }
+    );
+    await page.screenshot({ path: path.join(SHOTS_DIR, '00-cinematic-opening.png') });
+    await page.click('[data-action="skip"]');
+    await page.waitForSelector('.menu-overlay:not(.hidden)', { timeout: 5000 });
 
     // 2. Open World Selection Screen & verify locked town modal ("IN DEVELOPMENT")
     await page.click('[data-action="world-map"]');
@@ -67,21 +76,41 @@ async function run() {
     if (!lockedLabel?.includes('IN DEVELOPMENT')) throw new Error('Locked town missing IN DEVELOPMENT label');
     await page.click('[data-action="locked-back"]');
 
-    // 3. Select Emberfield and click Play
+    // 3. Select Emberfield and click Play (also verify first-time cinematic or direct play + lamp ignition + restoration stages)
     await page.click('[data-town-id="emberfield"]');
     await page.click('[data-action="play-town"]');
     await page.waitForSelector('.hud-root:not(.hidden)', { timeout: 8000 });
     await assertNoTamilText(page, 'EmberfieldHUD');
 
-    // Move & shield & light lamps in Emberfield
+    // Move, shield, and light lamp ef_1 via E key to verify gradual ignition + flame transfer + +10 LIGHT COINS
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(300);
     await page.keyboard.up('KeyW');
     await page.keyboard.down('Space');
     await page.waitForSelector('[data-role="badge-protect"]:not(.hidden)', { timeout: 4000 });
     await page.keyboard.up('Space');
 
-    // Light lamps & solve Emberfield -> earn Light Coins -> ignite Grand Beacon
+    // Stand at (-3.5, 30.8): within 2.7m of lamp ef_1 (-3.5, 32) and > 3.7m from Grandfather (-4.2, 34.5)
+    await page.evaluate(() => window.__AGAL_DEBUG__.player.setPosition(-3.5, 30.8, 0));
+    await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 4000 });
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('.coin-toast:not(.hidden)', { timeout: 4000 });
+    const coinMsg = await page.textContent('.coin-toast');
+    if (!coinMsg?.includes('+10 LIGHT COINS')) {
+      throw new Error(`Expected "+10 LIGHT COINS" toast, got "${coinMsg}"`);
+    }
+    // Prompt disappears and pressing E again near same lit lamp does NOT duplicate coins
+    await page.waitForSelector('[data-role="prompt"]', { state: 'hidden', timeout: 4000 });
+    await page.waitForTimeout(220);
+    const coinsBeforeRepeat = await page.evaluate(() => window.__AGAL_DEBUG__.state.lightCoins);
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(200);
+    const coinsAfterRepeat = await page.evaluate(() => window.__AGAL_DEBUG__.state.lightCoins);
+    if (coinsAfterRepeat !== coinsBeforeRepeat) {
+      throw new Error('Repeated interaction duplicated Light Coins!');
+    }
+
+    // Light lamps & solve Emberfield -> verify restoration Stage 1-3 banners & ignite Grand Beacon -> Stage 4
     await page.evaluate(() => {
       const dbg = window.__AGAL_DEBUG__;
       for (const l of dbg.lamps.lamps) {
@@ -90,17 +119,20 @@ async function run() {
       dbg.lamps.igniteLamp('ef_9');
       dbg.lamps.igniteLamp('ef_10');
       dbg.lamps.igniteLamp('ef_11');
-      // Collect all 3 relics for hidden challenge +50
       dbg.state.collectedRelics.add('ef_relic_1');
       dbg.state.collectedRelics.add('ef_relic_2');
       dbg.state.collectedRelics.add('ef_relic_3');
       dbg.economy.awardHiddenChallenge('emberfield');
       dbg.player.setPosition(0, -73.5, Math.PI);
     });
+    const restStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
+    if (restStage < 3) throw new Error(`Expected restoration stage >= 3 before beacon, got ${restStage}`);
     await page.waitForSelector('[data-role="prompt"]:not(.hidden)', { timeout: 5000 });
     await page.keyboard.press('KeyE'); // Ignite Emberfield Grand Beacon
     await page.waitForSelector('.stats-grid', { timeout: 8000 });
     await page.waitForTimeout(350);
+    const finalStage = await page.evaluate(() => window.__AGAL_DEBUG__.state.townProgress.emberfield.restorationStageReached);
+    if (finalStage !== 4) throw new Error(`Expected final restoration stage 4, got ${finalStage}`);
     await page.screenshot({ path: path.join(SHOTS_DIR, '06-victory-screen.png') });
 
     const coinsAfterEmberfield = await page.evaluate(() => window.__AGAL_DEBUG__.state.lightCoins);

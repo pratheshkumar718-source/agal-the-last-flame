@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { dist2D } from '../utils/Helpers.js';
 
 /**
- * Town-specific English-only NPCs with subtle idle motion and progressive emergence.
+ * Town-specific English-only NPCs whose visibility and activity respond directly
+ * to the 4 Dynamic World Restoration stages (Darkness -> First Spark -> Light Returns -> Hope Restored -> Celebration).
  */
 export class NPCManager {
   constructor(scene) {
@@ -55,10 +56,11 @@ export class NPCManager {
       emberfield: [
         {
           id: 'ef_elder',
-          name: 'Elder Bran',
+          name: 'Grandfather (Elder Bran)',
           x: -4.2,
           z: 34.5,
-          unlockAtLamps: 0,
+          unlockAtStage: 0,
+          patrolRadius: 0,
           clothColor: 0xe6decb,
           shawlColor: 0x5c3624,
           scale: 0.98,
@@ -72,12 +74,13 @@ export class NPCManager {
           name: 'Velan the Potter',
           x: 6.4,
           z: 18.5,
-          unlockAtLamps: 0,
+          unlockAtStage: 1,
+          patrolRadius: 0.9,
           clothColor: 0xd9c2a3,
           shawlColor: 0xa6502d,
           scale: 1.0,
           lines: [
-            'Every clay lamp in Emberfield was shaped for our festival of light.',
+            'The first lights are returning to Emberfield! Every clay lamp along this street was crafted by our neighbors.',
             'Beyond the courtyard, light Gold (East), then Cyan (West), then Emerald (North) to open the summit gate!'
           ]
         },
@@ -86,12 +89,27 @@ export class NPCManager {
           name: 'Mira',
           x: -6.2,
           z: 24,
-          unlockAtLamps: 6,
+          unlockAtStage: 2,
+          patrolRadius: 1.2,
           clothColor: 0x2e6f5c,
           shawlColor: 0xe0aa46,
           scale: 0.96,
           lines: [
-            'Warm light is returning to our homes! Check the outer corners for 3 hidden Golden Embers.'
+            'Emberfield is beginning to shine again! Check the outer corners for 3 hidden Golden Embers.'
+          ]
+        },
+        {
+          id: 'ef_tara',
+          name: 'Tara',
+          x: 5.5,
+          z: -16,
+          unlockAtStage: 3,
+          patrolRadius: 1.1,
+          clothColor: 0x593a78,
+          shawlColor: 0xf0be59,
+          scale: 0.94,
+          lines: [
+            'The summit path markers are glowing! Climb north and ignite the Emberfield Grand Beacon!'
           ]
         }
       ],
@@ -101,7 +119,8 @@ export class NPCManager {
           name: 'Soren the Mountaineer',
           x: -4.2,
           z: 33.8,
-          unlockAtLamps: 0,
+          unlockAtStage: 0,
+          patrolRadius: 0,
           clothColor: 0x455873,
           shawlColor: 0xd9e4f2,
           scale: 1.02,
@@ -111,11 +130,26 @@ export class NPCManager {
           ]
         },
         {
+          id: 'fv_lina',
+          name: 'Lina',
+          x: -6.5,
+          z: 21,
+          unlockAtStage: 1,
+          patrolRadius: 0.9,
+          clothColor: 0x3b6fa3,
+          shawlColor: 0xf0d699,
+          scale: 0.82,
+          lines: [
+            'Look! Those first golden lamps are already warming the snow along the street.'
+          ]
+        },
+        {
           id: 'fv_hearth',
           name: 'Freya the Hearthkeeper',
           x: 5.5,
           z: -32,
-          unlockAtLamps: 0,
+          unlockAtStage: 2,
+          patrolRadius: 1.0,
           clothColor: 0x7a2e45,
           shawlColor: 0xe8b954,
           scale: 0.95,
@@ -124,16 +158,17 @@ export class NPCManager {
           ]
         },
         {
-          id: 'fv_lina',
-          name: 'Lina',
+          id: 'fv_erik',
+          name: 'Erik',
           x: -6.5,
-          z: 21,
-          unlockAtLamps: 5,
-          clothColor: 0x3b6fa3,
-          shawlColor: 0xf0d699,
-          scale: 0.82,
+          z: -38,
+          unlockAtStage: 3,
+          patrolRadius: 1.1,
+          clothColor: 0x2c4b6e,
+          shawlColor: 0xe8c77b,
+          scale: 1.0,
           lines: [
-            'Look! The warm lamps melted the frost along the road. Keep going to the Frostvale Spire!'
+            'Hope is spreading across the mountain! The ridge torches now guide you to the Frostvale Spire.'
           ]
         }
       ],
@@ -143,7 +178,8 @@ export class NPCManager {
           name: 'Rowan the Forester',
           x: -4.2,
           z: 33.8,
-          unlockAtLamps: 0,
+          unlockAtStage: 0,
+          patrolRadius: 0,
           clothColor: 0x2d5444,
           shawlColor: 0x8f6b40,
           scale: 1.0,
@@ -153,11 +189,26 @@ export class NPCManager {
           ]
         },
         {
+          id: 'mw_wayfinder',
+          name: 'Sylvi the Wayfinder',
+          x: -6.0,
+          z: 16,
+          unlockAtStage: 1,
+          patrolRadius: 0.9,
+          clothColor: 0x1d6b66,
+          shawlColor: 0x99f0ce,
+          scale: 0.96,
+          lines: [
+            'The first lights are parting the forest mist! Gather 3 Forest Wisps along the outer banks for a bonus reward.'
+          ]
+        },
+        {
           id: 'mw_scout',
           name: 'Pip the Scout',
           x: 5.8,
           z: -19,
-          unlockAtLamps: 0,
+          unlockAtStage: 2,
+          patrolRadius: 1.1,
           clothColor: 0x3b6fa3,
           shawlColor: 0xe6b445,
           scale: 0.78,
@@ -166,16 +217,17 @@ export class NPCManager {
           ]
         },
         {
-          id: 'mw_wayfinder',
-          name: 'Sylvi the Wayfinder',
-          x: -6.0,
-          z: 16,
-          unlockAtLamps: 6,
-          clothColor: 0x1d6b66,
-          shawlColor: 0x99f0ce,
-          scale: 0.96,
+          id: 'mw_warden',
+          name: 'Warden Lyra',
+          x: -6.2,
+          z: -36,
+          unlockAtStage: 3,
+          patrolRadius: 1.0,
+          clothColor: 0x1b473d,
+          shawlColor: 0x7ef2c8,
+          scale: 0.97,
           lines: [
-            'Three Forest Wisps drift near the cliff edges. Gather all three for a hidden coin reward!'
+            'The Sanctuary pathway glows clearly! Head north to awaken the Mistwood Sanctuary Beacon.'
           ]
         }
       ]
@@ -185,12 +237,14 @@ export class NPCManager {
     for (const d of defs) {
       const mesh = this._createCharacterMesh(d);
       mesh.position.set(d.x, 0, d.z);
-      mesh.visible = d.unlockAtLamps === 0;
+      mesh.visible = d.unlockAtStage === 0;
       this.scene.add(mesh);
       this.npcs.push({
         ...d,
+        originX: d.x,
+        originZ: d.z,
         mesh,
-        visible: d.unlockAtLamps === 0,
+        visible: d.unlockAtStage === 0,
         phase: Math.random() * Math.PI * 2
       });
     }
@@ -201,7 +255,7 @@ export class NPCManager {
     let bestDist = maxDist;
     for (const npc of this.npcs) {
       if (!npc.visible) continue;
-      const d = dist2D(x, z, npc.x, npc.z);
+      const d = dist2D(x, z, npc.mesh.position.x, npc.mesh.position.z);
       if (d <= bestDist) {
         bestDist = d;
         best = npc;
@@ -210,9 +264,9 @@ export class NPCManager {
     return best;
   }
 
-  updateVisibility(totalLitLamps, victory = false) {
+  updateVisibility(restorationStage = 0, victory = false) {
     for (const npc of this.npcs) {
-      const shouldShow = victory || totalLitLamps >= npc.unlockAtLamps;
+      const shouldShow = victory || restorationStage >= npc.unlockAtStage;
       npc.visible = shouldShow;
       npc.mesh.visible = shouldShow;
     }
@@ -222,14 +276,18 @@ export class NPCManager {
     this._time += dt;
     for (const npc of this.npcs) {
       if (!npc.visible) continue;
+
+      if (npc.patrolRadius > 0 && !victory) {
+        npc.mesh.position.x = npc.originX + Math.sin(this._time * 0.7 + npc.phase) * npc.patrolRadius;
+      }
       const bob = victory
-        ? Math.abs(Math.sin(this._time * 5 + npc.phase)) * 0.14
+        ? Math.abs(Math.sin(this._time * 5.2 + npc.phase)) * 0.16
         : Math.sin(this._time * 2.1 + npc.phase) * 0.025;
       npc.mesh.position.y = bob;
 
-      const d = dist2D(playerPos.x, playerPos.z, npc.x, npc.z);
+      const d = dist2D(playerPos.x, playerPos.z, npc.mesh.position.x, npc.mesh.position.z);
       if (d < 6) {
-        npc.mesh.rotation.y = Math.atan2(playerPos.x - npc.x, playerPos.z - npc.z);
+        npc.mesh.rotation.y = Math.atan2(playerPos.x - npc.mesh.position.x, playerPos.z - npc.mesh.position.z);
       }
     }
   }
